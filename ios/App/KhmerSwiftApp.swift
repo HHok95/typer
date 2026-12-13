@@ -53,7 +53,7 @@ private extension View {
     }
 }
 
-/// The split-field app icon, clipped to the hero tile.
+/// The KhmerSwift Slipstream icon, clipped to the hero tile.
 private struct BrandIcon: View {
     var side: CGFloat
     var border: Color
