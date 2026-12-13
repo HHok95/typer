@@ -5,7 +5,7 @@ enum Typer {
     static let engine: OpaquePointer? = {
         let data = Bundle.main.resourcePath! + "/data"
         let user = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Typer").path  // user.tsv + picks.tsv live here
+            .appendingPathComponent("Typer").path  // user.tsv lives here
         return typer_new(data, user)
     }()
 

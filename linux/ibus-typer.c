@@ -24,6 +24,7 @@ typedef struct {
     gboolean ctrl_alone; /* Ctrl pressed with no other key since */
     gint64 ctrl_down;    /* when that Ctrl went down (g_get_monotonic_time, µs) */
     guint flash;         /* timer that hides the badge shown on a toggle */
+    guint content_purpose; /* IBusInputPurpose of the focused field */
 } TyperEngine;
 
 typedef struct {
@@ -37,7 +38,7 @@ static gboolean english;  /* shared by all apps, like Caps Lock */
 
 static void typer_engine_init(TyperEngine *e) {
     if (!core) {
-        gchar *user = g_build_filename(g_get_user_data_dir(), "typer", NULL); /* user.tsv + picks.tsv */
+        gchar *user = g_build_filename(g_get_user_data_dir(), "typer", NULL); /* user.tsv */
         core = typer_new(TYPER_DATADIR, user);
         g_free(user);
     }
@@ -49,6 +50,7 @@ static void typer_engine_init(TyperEngine *e) {
     e->settings = g_object_ref_sink(ibus_property_new("settings", PROP_TYPE_NORMAL,
                                                       ibus_text_new_from_static_string("Typer Settings…"), NULL, NULL,
                                                       TRUE, TRUE, PROP_STATE_UNCHECKED, NULL));
+    e->content_purpose = IBUS_INPUT_PURPOSE_FREE_FORM;
     e->props = g_object_ref_sink(ibus_prop_list_new());
     ibus_prop_list_append(e->props, e->mode);
     ibus_prop_list_append(e->props, e->settings);
@@ -132,7 +134,10 @@ static void commit(TyperEngine *e, guint i) {
     IBusText *c = ibus_lookup_table_get_candidate(e->table, i);
     gchar *text = g_strdup(c ? ibus_text_get_text(c) : input);
     finish(e, text);
-    if (c && core) typer_pick(core, input, i);
+    /* A password or PIN field must not teach the engine the secret that was typed. */
+    if (c && core && e->content_purpose != IBUS_INPUT_PURPOSE_PASSWORD &&
+        e->content_purpose != IBUS_INPUT_PURPOSE_PIN)
+        typer_pick(core, input, i);
     g_free(text);
     g_free(input);
 }
@@ -249,10 +254,17 @@ static void candidate_clicked(IBusEngine *ie, guint index, guint button, guint s
     commit((TyperEngine *)ie, index);
 }
 
-/* Focus moved away mid-phrase: keep what was typed, don't guess. */
+/* Focus moved away mid-phrase, or the context reset: keep what was typed, don't guess.
+ * Drop a password or PIN purpose so the next field does not inherit it. */
 static void keep_latin(IBusEngine *ie) {
     TyperEngine *e = (TyperEngine *)ie;
+    e->content_purpose = IBUS_INPUT_PURPOSE_FREE_FORM;
     if (e->buffer->len) commit_latin(e);
+}
+
+static void set_content_type(IBusEngine *ie, guint purpose, guint hints) {
+    (void)hints;
+    ((TyperEngine *)ie)->content_purpose = purpose;
 }
 
 /* Focus left the text field (or Typer was switched off): keep the latin, and take a flashing badge with us,
@@ -274,6 +286,7 @@ static void typer_engine_class_init(TyperEngineClass *klass) {
     ec->focus_out = focus_out;
     ec->reset = keep_latin;
     ec->disable = focus_out;
+    ec->set_content_type = set_content_type;
 }
 
 static void quit(IBusBus *bus, gpointer data) {

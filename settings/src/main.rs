@@ -7,7 +7,7 @@
 use std::fs::OpenOptions;
 use std::path::{Path, PathBuf};
 
-/// The input method's user folder (user.tsv, picks.tsv, settings.txt), as each frontend sets it.
+/// The input method's user folder (user.tsv, settings.txt), as each frontend sets it.
 fn user_dir() -> PathBuf {
     let env = |k| std::env::var_os(k).map(PathBuf::from);
     if cfg!(windows) {

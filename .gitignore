@@ -5,8 +5,7 @@ __pycache__/
 data/user/
 build/
 .build/
-ios/*.xcodeproj
-ios/Keyboard/Info.plist
+ios/**/xcuserdata/
 settings/gen/
 settings/ui/demo.webm
 settings/ui/demo.mp4

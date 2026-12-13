@@ -63,7 +63,7 @@ final class KeyboardModel: ObservableObject {
     var tipInset: CGFloat { tip == nil ? 0 : Self.tipStrip }
     private var tipsDone = Tip.loadDone()
     // the app's language, readable only with Full Access; Khmer otherwise
-    let tipKhmer = UserDefaults(suiteName: "group.com.bayonlabs.typer")?.object(forKey: "khmer") as? Bool ?? true
+    let tipKhmer = UserDefaults(suiteName: "group.com.hok.typer")?.object(forKey: "khmer") as? Bool ?? true
     func tipDone(_ t: Tip) {
         guard tipsDone.insert(t).inserted else { return }
         t.markDone()
@@ -155,9 +155,18 @@ final class KeyboardViewController: UIInputViewController {
     private let model = KeyboardModel()
     private var lexicon: [String] = []  // iOS's extra words for keyboards: contact names, text replacements
     private var wordsAllowed = false  // English word suggestions: plain text fields that allow autocorrection
+    /// Application Support, created if needed. Complete protection is set before any file in it is created.
+    private static func applicationSupportDirectory() -> URL? {
+        guard let url = try? FileManager.default.url(
+            for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+        else { return nil }
+        try? FileManager.default.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: url.path)
+        return url
+    }
+
     private lazy var clipList: ClipList = {
         // the Keyboard's own sandbox, no App Group: nothing else can read it
-        let dir = try? FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+        let dir = Self.applicationSupportDirectory()
         return ClipList(store: FileClipStore(url: (dir ?? FileManager.default.temporaryDirectory).appendingPathComponent("clips.json")))
     }()
     /// The Companion app's Clipboard history switch; readable only with Full Access.
@@ -167,9 +176,8 @@ final class KeyboardViewController: UIInputViewController {
     private static var sharedEngine: Engine?
     private static let engineQueue = Scheduler.background()  // the shared engine is not thread-safe: one queue for every controller
     private lazy var composer: Composer = {
-        let userDir = try? FileManager.default.url(
-            for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true).path
-        if userDir == nil { Logger(subsystem: "com.bayonlabs.typer.keyboard", category: "engine").error("no Application Support dir, Learning disabled") }
+        let userDir = Self.applicationSupportDirectory()?.path
+        if userDir == nil { Logger(subsystem: "com.hok.typer.keyboard", category: "engine").error("no Application Support dir, Learning disabled") }
         // one engine per process: iOS makes a new controller each time the keyboard shows, and a second copy of the
         // data (~20 MB) while an old controller lingers gets the extension killed for memory in long sessions
         let engine = Self.sharedEngine ?? Engine(dataDir: Bundle.main.resourcePath! + "/data", userDir: userDir)
@@ -195,7 +203,7 @@ final class KeyboardViewController: UIInputViewController {
     /// The app's haptic setting (0 off ... 3 strong; medium is Apple's own softness), read as the keyboard appears.
     private var hapticIntensity: CGFloat = 0.5
     private func readHaptic() {
-        let level = UserDefaults(suiteName: "group.com.bayonlabs.typer")?.object(forKey: "haptic") as? Int ?? 2
+        let level = UserDefaults(suiteName: "group.com.hok.typer")?.object(forKey: "haptic") as? Int ?? 2
         hapticIntensity = [0, 0.3, 0.5, 0.9][min(max(level, 0), 3)]
     }
 

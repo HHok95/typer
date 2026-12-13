@@ -39,7 +39,7 @@
       "steps": [
         {"op": "type", "text": "knhom", "expect": {"doc": "knhom", "markedText": "knhom", "isComposing": true}},
         {"op": "tap", "text": "ខ្ញុំ", "consumed": true, "expect": {
-          "doc": "ខ្ញុំ", "marked": 0, "picks": ["knhom"], "picksFileContains": "knhom\tខ្ញុំ", "suggestions": [], "isComposing": false}}
+          "doc": "ខ្ញុំ", "marked": 0, "picks": ["knhom"], "picksFile": "", "fileExists": {"user.tsv": true, "picks.tsv": false}, "suggestions": [], "isComposing": false}}
       ]
     },
     {

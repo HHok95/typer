@@ -15,7 +15,7 @@ public final class Engine: Suggester {
     private let dataDir: String
     private let userDir: String?
 
-    /// `dataDir` holds the data/out TSVs; `userDir` gets user.tsv, picks.tsv and settings.txt.
+    /// `dataDir` holds the data/out TSVs; `userDir` gets user.tsv and settings.txt.
     public init(dataDir: String, userDir: String?) {
         self.dataDir = dataDir
         self.userDir = userDir
@@ -36,7 +36,7 @@ public final class Engine: Suggester {
         if index >= 0, let engine { typer_pick(engine, input, UInt32(index)) }
     }
 
-    /// "Reset what Typer learned": deletes user.tsv and picks.tsv, then reloads, because the engine
+    /// "Reset what Typer learned": deletes user.tsv and any legacy picks.tsv, then reloads, because the engine
     /// keeps learned counts in memory. Same object, so a Composer holding it needs no rebuild.
     public func resetLearning() throws {
         if let userDir {

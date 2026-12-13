@@ -122,10 +122,10 @@ private struct Copy {
 struct SetupView: View {
     @State private var text = ""
     @FocusState private var typing: Bool
-    @AppStorage("khmer", store: UserDefaults(suiteName: "group.com.bayonlabs.typer")) private var khmer = true  // shared: the keyboard's tips follow it
+    @AppStorage("khmer", store: UserDefaults(suiteName: "group.com.hok.typer")) private var khmer = true  // shared: the keyboard's tips follow it
     /// Shared with the Keyboard (settings only, same key as TyperCore's ClipSettings); on unless turned off.
-    @AppStorage("clipboardHistory", store: UserDefaults(suiteName: "group.com.bayonlabs.typer")) private var clipOn = true
-    @AppStorage("haptic", store: UserDefaults(suiteName: "group.com.bayonlabs.typer")) private var haptic = 2  // 0 off ... 3 strong; the keyboard reads it
+    @AppStorage("clipboardHistory", store: UserDefaults(suiteName: "group.com.hok.typer")) private var clipOn = true
+    @AppStorage("haptic", store: UserDefaults(suiteName: "group.com.hok.typer")) private var haptic = 2  // 0 off ... 3 strong; the keyboard reads it
     @State private var sheet: HomeSheet?
     /// Khmer stacks vowels and subscripts above and below the line, so wrapped Khmer needs more air.
     private var lineGap: CGFloat { khmer ? 7 : 2 }
@@ -313,7 +313,7 @@ struct SetupView: View {
 }
 
 private struct LanguageSwitch: View {
-    @AppStorage("khmer", store: UserDefaults(suiteName: "group.com.bayonlabs.typer")) private var khmer = true  // shared: the keyboard's tips follow it
+    @AppStorage("khmer", store: UserDefaults(suiteName: "group.com.hok.typer")) private var khmer = true  // shared: the keyboard's tips follow it
     /// On the yellow hero the switch is ink; on the page it is yellow-on-card so it shows in dark mode.
     var onYellow = false
 
@@ -370,7 +370,7 @@ private struct OnboardingView: View {
     @State private var page = 0
     @State private var text = ""
     @FocusState private var typing: Bool
-    @AppStorage("khmer", store: UserDefaults(suiteName: "group.com.bayonlabs.typer")) private var khmer = true  // shared: the keyboard's tips follow it
+    @AppStorage("khmer", store: UserDefaults(suiteName: "group.com.hok.typer")) private var khmer = true  // shared: the keyboard's tips follow it
     private var lineGap: CGFloat { khmer ? 7 : 2 }
     private var last: Int { tour.count + 2 }  // welcome, the tour, setup, then try
     private let tour = tourShots

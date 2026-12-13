@@ -32,8 +32,8 @@ public struct Settings {
         }
         if !found { out.append(line) }
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        // atomic: the engine never reads half a file
-        try (out.joined(separator: "\n") + "\n").write(to: file, atomically: true, encoding: .utf8)
+        // atomic: the engine never reads half a file. complete: unreadable while the phone is locked.
+        try Data((out.joined(separator: "\n") + "\n").utf8).write(to: file, options: [.atomic, .completeFileProtection])
     }
 
     private func lines() -> [Substring] {

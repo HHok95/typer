@@ -31,7 +31,7 @@ release.
   (password / email / URL / search fields for `e2e.sh`).
 - `docs/reference.md`: the measurements the Keyboard is built to, and where each came from (ADR 0006).
 
-Learning lives in `filesDir/user` (`user.tsv`, `picks.tsv`, `settings.txt`); on a debug build:
+Learning lives in `filesDir/user` (`user.tsv`, `settings.txt`); on a debug build:
 `adb shell run-as com.bayonlabs.typer ls files/user`.
 
 ## Signing

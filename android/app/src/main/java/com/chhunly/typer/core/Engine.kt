@@ -56,7 +56,7 @@ class Engine(private val dataDir: String, private val userDir: String?) : Sugges
     fun setting(name: String): Boolean = handle == 0L || NativeEngine.nativeSetting(handle, name)
 
     /**
-     * "Reset what Typer learned": deletes user.tsv and picks.tsv, then reloads, because the engine keeps learned
+     * "Reset what Typer learned": deletes user.tsv and any legacy picks.tsv, then reloads, because the engine keeps learned
      * counts in memory. Same object, so a Composer holding it needs no rebuild.
      */
     fun resetLearning() {
