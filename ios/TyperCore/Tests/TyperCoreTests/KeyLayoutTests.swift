@@ -264,6 +264,22 @@ extension KeyLayoutTests {
         XCTAssertEqual(strip.last?.rect.maxX ?? 0, w - KeyLayout.margin, accuracy: 0.01)
     }
 
+    func testConvertPillReplacesPunctuationAndDoesNotNeedTheClipboardButton() {
+        let ks = KeyLayout.keys(width: w, page: .letters, upper: false, globe: true, bar: KeyLayout.punctuation, convert: true)
+        let strip = ks.filter { $0.rect.minY < KeyLayout.rowsTop }.sorted { $0.rect.minX < $1.rect.minX }
+        XCTAssertEqual(strip.map(\.action), [.convert, .slot])
+        XCTAssertFalse(ks.contains { if case .punct = $0.action { true } else { false } })
+        XCTAssertEqual(strip.first?.rect.minX ?? 0, KeyLayout.margin, accuracy: 0.01)
+        XCTAssertEqual(strip[1].rect.minX - strip[0].rect.maxX, KeyLayout.gap, accuracy: 0.01)
+        XCTAssertEqual(strip.last?.rect.maxX ?? 0, w - KeyLayout.margin, accuracy: 0.01)
+        let withClip = KeyLayout.keys(width: w, page: .letters, upper: false, globe: true, bar: KeyLayout.punctuation,
+                                      clipboard: true, fresh: true, convert: true)
+        let both = withClip.filter { $0.rect.minY < KeyLayout.rowsTop }.sorted { $0.rect.minX < $1.rect.minX }
+        XCTAssertEqual(both.map(\.action), [.convert, .clipboard, .slot])
+        let hidden = KeyLayout.keys(width: w, page: .letters, upper: false, globe: true, bar: [], convert: true)
+        XCTAssertFalse(hidden.contains { $0.action == .convert })
+    }
+
     func testNoFreshClipWithoutClipboardButtonOrOnAnEmptyBar() {
         let noButton = KeyLayout.keys(width: w, page: .letters, upper: false, globe: true, bar: KeyLayout.punctuation, fresh: true)
         XCTAssertFalse(noButton.contains { $0.action == .fresh })

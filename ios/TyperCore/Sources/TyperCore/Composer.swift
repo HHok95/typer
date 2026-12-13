@@ -210,6 +210,15 @@ public final class Composer {
         return before.hasSuffix(typed) || before == anchor  // iOS may or may not count marked text
     }
 
+    /// Top Khmer rendering of pasted Latin. Learns nothing and leaves the Phrase as it is.
+    /// Call from the main thread: `suggest` runs on the engine queue.
+    public func convertLatin(_ text: String) -> String {
+        var out = text
+        let engine = engine
+        scheduler.sync { out = LatinPaste.convert(text) { engine.suggest($0, 1) } }
+        return out
+    }
+
     /// Focus left the field or the keyboard was dismissed: keep the phrase as typed.
     public func fieldEnded() -> Bool { keepLatin() }
 

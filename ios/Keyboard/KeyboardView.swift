@@ -15,6 +15,7 @@ struct KeyboardView: View {
     let onGlobe: () -> Void
     let onLetters: () -> Void
     let onDelete: () -> Void
+    let onConvert: () -> Void
 
     private let margin = KeyLayout.margin
     private let keyHeight = KeyLayout.keyHeight
@@ -106,6 +107,7 @@ struct KeyboardView: View {
         case .emoji: return Look(image: "face.smiling")
         case .clipboard: return Look(image: "clipboard", style: model.showClipboard ? .mode : .switcher, label: "Clipboard")  // a utility key like the layout switch; yellow while its panel is open
         case .fresh: return Look(image: "clipboard", style: .letter, label: "Paste \(model.fresh ?? "")")  // drawn in keyView: icon and text
+        case .convert: return Look(style: .switcher, label: "Convert to Khmer")
         case .backspace: return Look(image: "delete.left")
         case .globe: return Look(image: "globe")
         case .mode: return Look(text: model.mode, style: .mode, fontSize: 16)
@@ -137,6 +139,8 @@ struct KeyboardView: View {
                 }
                 .foregroundColor(l.style.foreground).padding(.horizontal, 8)
                 .accessibilityElement(children: .ignore).accessibilityLabel(l.label ?? "")
+            } else if key.action == .convert {
+                convertContents().padding(.horizontal, 8)
             } else if let text = l.text {
                 Text(text).font(.system(size: l.fontSize)).foregroundColor(l.style.foreground)
                     .lineLimit(1).minimumScaleFactor(0.4).padding(.horizontal, 2)  // shrinks to fit: េះ draws as េ◌◌ះ
@@ -203,9 +207,28 @@ struct KeyboardView: View {
 
     // MARK: candidate bar
 
+    /// "Convert to Khmer", then the rendering when the bar has room. The title keeps its width; the preview truncates.
+    private func convertContents() -> some View {
+        HStack(spacing: 6) {
+            Text("Convert to Khmer").font(.system(size: 15, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.65).layoutPriority(1)
+            if let preview = model.pasteOffer?.preview, !preview.isEmpty {
+                Text(preview).font(.system(size: 15)).lineLimit(1).truncationMode(.tail)
+            }
+        }
+        .foregroundColor(KeyStyle.switcher.foreground)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .ignore).accessibilityLabel("Convert to Khmer")
+    }
+
     private var candidateBar: some View {
         HStack(spacing: 6) {
             if !model.typed.isEmpty {  // idle: the punctuation keys are drawn with the rest (KeyLayout)
+                if model.pasteOffer != nil {
+                    convertContents().padding(.horizontal, 10)
+                        .frame(maxWidth: 220, minHeight: 36, alignment: .leading)
+                        .background(KeyStyle.switcher.background).cornerRadius(8)
+                        .onTouchUp(onConvert)
+                }
                 // only the first Suggestion; head-truncated so the end, where the user types, stays visible
                 Text(model.suggestions.first ?? model.typed)
                     .font(.system(size: 18, weight: .bold))
