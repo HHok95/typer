@@ -45,6 +45,8 @@ final class KeyboardModel: ObservableObject {
     var clipboardAllowed = false
     /// The Fresh clip's text while the strip offers it.
     @Published var fresh: String?
+    /// A Latin paste the engine can render in Khmer. Nil hides the Convert pill. Tapping it is the only way the paste changes.
+    @Published var pasteOffer: PasteOffer?
     /// A copy was noticed under a minute ago but not read yet: the strip offers "Paste" without its text.
     @Published var freshPending = false
     @Published var needsGlobe = false
@@ -93,10 +95,12 @@ final class KeyboardModel: ObservableObject {
     func keys(width: CGFloat) -> [Key] {
         if emojiSearching { return searchKeys(width: width) }
         if showEmoji || showAll && !typed.isEmpty { return [] }
+        let convert = pasteOffer != nil && typed.isEmpty && englishWords.isEmpty
         let bar = !typed.isEmpty || !englishWords.isEmpty ? []
             : layout == .khmer ? KeyLayout.khmerPunctuation : mode == "EN" ? KeyLayout.englishPunctuation : KeyLayout.punctuation
         let all = KeyLayout.keys(width: width, page: page, upper: shift != .off, globe: needsGlobe, bar: bar,
-                                 khmer: layout == .khmer, clipboard: clipboardAllowed, fresh: fresh != nil || freshPending)
+                                 khmer: layout == .khmer, clipboard: clipboardAllowed, fresh: fresh != nil || freshPending,
+                                 convert: convert)
         return showClipboard ? all.filter { $0.rect.minY < KeyLayout.rowsTop } : all  // the panel replaces the keys, the strip stays
     }
 
@@ -155,6 +159,8 @@ final class KeyboardViewController: UIInputViewController {
     private let model = KeyboardModel()
     private var lexicon: [String] = []  // iOS's extra words for keyboards: contact names, text replacements
     private var wordsAllowed = false  // English word suggestions: plain text fields that allow autocorrection
+    private var pasteWatch = PasteWatch()
+    private var observingText = false  // textDidChange re-enters when the Composer unmarks; the outer call sees the final context
     /// Application Support, created if needed. Complete protection is set before any file in it is created.
     private static func applicationSupportDirectory() -> URL? {
         guard let url = try? FileManager.default.url(
@@ -218,24 +224,26 @@ final class KeyboardViewController: UIInputViewController {
         let hosting = UIHostingController(
             rootView: KeyboardView(
                 model: model,
-                onCandidate: { [unowned self] in model.tipDone(.pick); handle(composer.candidateTapped($0)) },
-                onLatin: { [unowned self] in handle(composer.rawLatin()) },
-                onEnglishWord: { [unowned self] in englishWordTapped($0) },
-                onSlot: { [unowned self] in slotTapped() },
-                onEmoji: { [unowned self] in emojiPicked($0) },
+                onCandidate: { [unowned self] i in ownEdit { model.tipDone(.pick); handle(composer.candidateTapped(i)) } },
+                onLatin: { [unowned self] in ownEdit { handle(composer.rawLatin()) } },
+                onEnglishWord: { [unowned self] i in ownEdit { englishWordTapped(i) } },
+                onSlot: { [unowned self] in ownEdit { slotTapped() } },
+                onEmoji: { [unowned self] e in ownEdit { emojiPicked(e) } },
                 onClip: { [unowned self] in clipPicked($0) },
-                onClearClips: { [unowned self] in keyFeedback(); clipList.clearAll(); model.clips = clipList.list(now: Date()); updateFresh() },
+                onClearClips: { [unowned self] in dismissPasteOffer(); keyFeedback(); clipList.clearAll(); model.clips = clipList.list(now: Date()); updateFresh() },
                 onPinClip: { [unowned self] c in
+                    dismissPasteOffer()
                     keyFeedback()
                     if c.isPinned { clipList.unpin(c.text, now: Date()) } else { clipList.pin(c.text, now: Date()) }
                     model.clips = clipList.list(now: Date())
                     updateFresh()
                 },
-                onHold: { [unowned self] in emojiHeld($0) },
-                onSearch: { [unowned self] in keyFeedback(); model.emojiQuery = ""; model.emojiSearching = true },
-                onGlobe: { [unowned self] in advanceToNextInputMode() },
-                onLetters: { [unowned self] in keyFeedback(); model.showEmoji = false; model.page = .letters; refresh() },  // refresh: back to the layout's height
-                onDelete: { [unowned self] in keyFeedback(); textDocumentProxy.deleteBackward() }))  // a grapheme, ZWJ emoji included
+                onHold: { [unowned self] in dismissPasteOffer(); emojiHeld($0) },
+                onSearch: { [unowned self] in dismissPasteOffer(); keyFeedback(); model.emojiQuery = ""; model.emojiSearching = true },
+                onGlobe: { [unowned self] in dismissPasteOffer(); advanceToNextInputMode() },
+                onLetters: { [unowned self] in dismissPasteOffer(); keyFeedback(); model.showEmoji = false; model.page = .letters; refresh() },  // refresh: back to the layout's height
+                onDelete: { [unowned self] in ownEdit { keyFeedback(); textDocumentProxy.deleteBackward() } },  // a grapheme, ZWJ emoji included
+                onConvert: { [unowned self] in convertTapped() }))
         hosting.view.translatesAutoresizingMaskIntoConstraints = false
         hosting.view.backgroundColor = .clear
         hosting.view.clipsToBounds = true  // nothing left drawn outside when the height shrinks (Khmer layout -> Latin)
@@ -260,13 +268,13 @@ final class KeyboardViewController: UIInputViewController {
             withAnimation(.easeInOut(duration: 0.15)) { model.trackpad = true }
         }
         layer.cursorModeEnded = { [unowned self] in withAnimation(.easeInOut(duration: 0.15)) { model.trackpad = false } }
-        layer.moveCursor = { [unowned self] in
+        layer.moveCursor = { [unowned self] clusters, lines in
             let t = textDocumentProxy
             // lines first, then clusters; the proxy's context lags a move, so a fast mixed sweep is approximate
-            let v = $1 == 0 ? 0 : lineOffset(before: t.documentContextBeforeInput, after: t.documentContextAfterInput, lines: $1,
-                                             wrap: wrapEstimate(t.documentContextBeforeInput))
-            let h = cursorOffset(before: t.documentContextBeforeInput, after: t.documentContextAfterInput, clusters: $0)
-            if v + h != 0 { t.adjustTextPosition(byCharacterOffset: v + h) }
+            let v = lines == 0 ? 0 : lineOffset(before: t.documentContextBeforeInput, after: t.documentContextAfterInput, lines: lines,
+                                                wrap: wrapEstimate(t.documentContextBeforeInput))
+            let h = cursorOffset(before: t.documentContextBeforeInput, after: t.documentContextAfterInput, clusters: clusters)
+            if v + h != 0 { ownEdit { t.adjustTextPosition(byCharacterOffset: v + h) } }
         }
         layer.panelChanged = { [unowned self] in model.panel = $0; model.panelSelected = $1 }
         view.addSubview(layer)
@@ -329,6 +337,7 @@ final class KeyboardViewController: UIInputViewController {
         readHaptic()
         traitsChanged()
         noticeCopy()
+        baselinePaste()
         refresh()
     }
 
@@ -337,15 +346,30 @@ final class KeyboardViewController: UIInputViewController {
         _ = composer.fieldEnded()
         model.showEmoji = false; model.emojiSearching = false; model.emojiQuery = ""  // reopens on the letters
         model.showClipboard = false
+        pasteWatch.dismiss()
+        model.pasteOffer = nil
         freshTimer?.cancel()
         refresh()  // also restores the height
     }
 
     override func textDidChange(_ textInput: UITextInput?) {
+        if observingText { return }
+        observingText = true
+        defer { observingText = false }
         traitsChanged()
         noticeCopy()
         _ = composer.textChanged()
+        observePaste()
         refresh()
+    }
+
+    override func selectionDidChange(_ textInput: UITextInput?) {
+        guard !observingText else { return }
+        let shown = model.pasteOffer
+        let t = textDocumentProxy
+        pasteWatch.selectionChanged(before: t.documentContextBeforeInput, after: t.documentContextAfterInput, document: t.documentIdentifier)
+        syncPasteOffer()
+        if model.pasteOffer != shown { refresh() }
     }
 
     private func traitsChanged() {
@@ -377,6 +401,7 @@ final class KeyboardViewController: UIInputViewController {
         default: "return"
         }
         _ = composer.fieldTraitsChanged(secure: t.isSecureTextEntry ?? false, type: type)
+        if t.isSecureTextEntry == true { pasteWatch.dismiss() }  // a password field never offers Convert; the text stays
         if clipboardOn { wiped = false } else if !wiped {  // switched off in the Companion app, or Full Access revoked: delete once
             clipList.wipe(); model.clips = []; model.fresh = nil; model.freshPending = false; pendingAt = nil; wiped = true
         }
@@ -386,7 +411,20 @@ final class KeyboardViewController: UIInputViewController {
 
     /// A key fired by the touch layer.
     private func fire(_ action: KeyAction) {
-        if model.emojiSearching { return searchKey(action) }
+        if model.emojiSearching { dismissPasteOffer(); return searchKey(action) }
+        if action == .convert { convertTapped(); return }
+        if action == .fresh {
+            model.showClipboard = false
+            if let t = model.fresh ?? readPending() { clipPicked(t) } else { dismissPasteOffer(); updateFresh() }
+            heightConstraint.constant = model.height
+            return
+        }
+        ownEdit { fireKey(action) }
+        heightConstraint.constant = model.height
+    }
+
+    /// Keys other than Convert and the Fresh clip. The caller's `ownEdit` keeps the resulting text out of paste detection.
+    private func fireKey(_ action: KeyAction) {
         if action != .clipboard { model.showClipboard = false }  // any other key closes the panel
         func type(_ c: String) { handle(composer.key(c), else: { textDocumentProxy.insertText(c) }) }
         switch action {
@@ -399,12 +437,11 @@ final class KeyboardViewController: UIInputViewController {
         case .page: model.page = model.page == .letters ? .numbers : .letters
         case .emoji: openEmoji()
         case .clipboard: toggleClipboard()
-        case .fresh: if let t = model.fresh ?? readPending() { clipPicked(t) } else { updateFresh() }
         case .globe: advanceToNextInputMode()
         case .mode: modeTapped()
         case .slot: slotTapped()
+        case .convert, .fresh: break
         }
-        heightConstraint.constant = model.height
     }
 
     /// While searching, keys edit the query only; return and ABC go back to the grid.
@@ -442,9 +479,16 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     /// A Clip's text goes into the field as typed (never through the Composer) and the panel closes.
+    /// Latin that the engine can render in Khmer leaves a Convert pill; the Clip itself is not rewritten.
     private func clipPicked(_ text: String) {
         keyFeedback()
-        textDocumentProxy.insertText(text)
+        let t = textDocumentProxy
+        pasteWatch.beginOwnEdit()
+        t.insertText(text)
+        pasteWatch.endOwnEdit(before: t.documentContextBeforeInput, after: t.documentContextAfterInput, document: t.documentIdentifier)
+        pasteWatch.noteClipboardPaste(text: text, before: t.documentContextBeforeInput, after: t.documentContextAfterInput,
+                                      document: t.documentIdentifier, secure: t.isSecureTextEntry == true) { composer.convertLatin($0) }
+        syncPasteOffer()
         clipList.markUsed(text, now: Date())
         updateFresh()
         model.showClipboard = false
@@ -551,10 +595,60 @@ final class KeyboardViewController: UIInputViewController {
         refresh(afterKey: true)
     }
 
+    /// The keyboard's own edit. The text it writes is not a paste, and an open Convert pill goes away.
+    private func ownEdit(_ body: () -> Void) {
+        pasteWatch.beginOwnEdit()
+        syncPasteOffer()
+        body()
+        let t = textDocumentProxy
+        pasteWatch.endOwnEdit(before: t.documentContextBeforeInput, after: t.documentContextAfterInput, document: t.documentIdentifier)
+        syncPasteOffer()
+    }
+
+    private func dismissPasteOffer() {
+        pasteWatch.dismiss()
+        syncPasteOffer()
+    }
+
+    private func syncPasteOffer() {
+        if model.pasteOffer != pasteWatch.offer { model.pasteOffer = pasteWatch.offer }
+    }
+
+    private func baselinePaste() {
+        let t = textDocumentProxy
+        pasteWatch.baseline(before: t.documentContextBeforeInput, after: t.documentContextAfterInput, document: t.documentIdentifier)
+        syncPasteOffer()
+    }
+
+    private func observePaste() {
+        let t = textDocumentProxy
+        pasteWatch.textChanged(before: t.documentContextBeforeInput, after: t.documentContextAfterInput, document: t.documentIdentifier,
+                               secure: t.isSecureTextEntry == true) { composer.convertLatin($0) }
+        syncPasteOffer()
+    }
+
+    /// Replace the paste only when the caret is still sitting just after those exact characters.
+    private func convertTapped() {
+        guard let offer = pasteWatch.offer else { return }
+        keyFeedback()
+        model.showClipboard = false
+        let t = textDocumentProxy
+        guard let plan = LatinPaste.replacement(before: t.documentContextBeforeInput, pasted: offer.pasted, converted: offer.converted) else {
+            dismissPasteOffer()
+            refresh()
+            return
+        }
+        ownEdit {
+            for _ in 0..<plan.deleteCount { t.deleteBackward() }
+            if !plan.insert.isEmpty { t.insertText(plan.insert) }
+        }
+        refresh(afterKey: true)
+    }
+
     private func refresh(afterKey: Bool = false) {
         let english = composer.layout == .sing && composer.mode == "EN"
         let before = english ? textDocumentProxy.documentContextBeforeInput : nil  // only English needs it: skip the IPC read
-        model.englishWords = english && wordsAllowed ? Self.englishWords(before: before, lexicon: lexicon) : []
+        model.englishWords = english && wordsAllowed && model.pasteOffer == nil ? Self.englishWords(before: before, lexicon: lexicon) : []
         model.typed = composer.typed
         model.suggestions = composer.suggestions
         if composer.typed.isEmpty { model.showAll = false }
