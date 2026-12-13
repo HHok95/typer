@@ -13,7 +13,7 @@
 		44B1943B300A982791E83EEA /* Typer.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = 2FAE5EBA37FCE3CAB1237384 /* Typer.xcframework */; };
 		4EA621051F0F90333E14CD4D /* Tips.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FD51FBF4289711D77611FC1 /* Tips.swift */; };
 		64E39B808EE3A35CA08D3BC7 /* Engine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B88DD637079C92960811BA1 /* Engine.swift */; };
-		6C106D8174A95599DA727621 /* TyperApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28DBB4F68E84E2C1BE458854 /* TyperApp.swift */; };
+		6C106D8174A95599DA727621 /* KhmerSwiftApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28DBB4F68E84E2C1BE458854 /* KhmerSwiftApp.swift */; };
 		7BD347807C632BA7401661A6 /* data in Resources */ = {isa = PBXBuildFile; fileRef = A3A67CDA309E619CB63DC08E /* data */; };
 		845D238A229AB8DFC895D7A0 /* KeyboardViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8F898122321C27491A7557E /* KeyboardViewController.swift */; };
 		8A103223D7FBA23F86896563 /* ClipList.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4E71613BB4EF671F19668E7 /* ClipList.swift */; };
@@ -24,7 +24,7 @@
 		D0ABF6BDE216E8C6049A6C18 /* KhmerKeys.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D18E9E2D6F40DA509638C36 /* KhmerKeys.swift */; };
 		DCEE8C73774FC79C3F9C1AB0 /* KeyboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BD512D6D978F97487669D6E /* KeyboardView.swift */; };
 		E5F055379E5B4E1652626FC4 /* EmojiCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C1B675E8D2F190EC4243CBB /* EmojiCatalog.swift */; };
-		EC9A2DA8CFF3F4AF4373A9DA /* TyperKeyboard.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A92DD642FA59F160E40D71AF /* TyperKeyboard.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		EC9A2DA8CFF3F4AF4373A9DA /* KhmerSwiftKeyboard.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A92DD642FA59F160E40D71AF /* KhmerSwiftKeyboard.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		FC0D3E8532F93D99E7C60F46 /* AutoCap.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3EB35FED99FC96F8864B5851 /* AutoCap.swift */; };
 /* End PBXBuildFile section */
 
@@ -34,7 +34,7 @@
 			containerPortal = 1D8924A02F60FF5A66DC4965 /* Project object */;
 			proxyType = 1;
 			remoteGlobalIDString = C0BE93FD1F9F8661704F79AC;
-			remoteInfo = TyperKeyboard;
+			remoteInfo = KhmerSwiftKeyboard;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -45,7 +45,7 @@
 			dstPath = "";
 			dstSubfolderSpec = 13;
 			files = (
-				EC9A2DA8CFF3F4AF4373A9DA /* TyperKeyboard.appex in Embed Foundation Extensions */,
+				EC9A2DA8CFF3F4AF4373A9DA /* KhmerSwiftKeyboard.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -56,9 +56,9 @@
 		0B88DD637079C92960811BA1 /* Engine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Engine.swift; sourceTree = "<group>"; };
 		0BD512D6D978F97487669D6E /* KeyboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardView.swift; sourceTree = "<group>"; };
 		1CB2D7875CF5533FD8455BE7 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
-		1D1029D7CFD2ABB87FF03FC4 /* Typer.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Typer.entitlements; sourceTree = "<group>"; };
-		211267640A4E2108303010A3 /* TyperKeyboard.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = TyperKeyboard.entitlements; sourceTree = "<group>"; };
-		28DBB4F68E84E2C1BE458854 /* TyperApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TyperApp.swift; sourceTree = "<group>"; };
+		1D1029D7CFD2ABB87FF03FC4 /* KhmerSwift.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = KhmerSwift.entitlements; sourceTree = "<group>"; };
+		211267640A4E2108303010A3 /* KhmerSwiftKeyboard.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = KhmerSwiftKeyboard.entitlements; sourceTree = "<group>"; };
+		28DBB4F68E84E2C1BE458854 /* KhmerSwiftApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KhmerSwiftApp.swift; sourceTree = "<group>"; };
 		2FAE5EBA37FCE3CAB1237384 /* Typer.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = Typer.xcframework; path = ../build/ios/Typer.xcframework; sourceTree = "<group>"; };
 		3260BD2ECA2A3AA77B039374 /* Composer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Composer.swift; sourceTree = "<group>"; };
 		340F33906B88BFDED2EB29EE /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
@@ -69,10 +69,10 @@
 		5D18E9E2D6F40DA509638C36 /* KhmerKeys.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KhmerKeys.swift; sourceTree = "<group>"; };
 		5FD51FBF4289711D77611FC1 /* Tips.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tips.swift; sourceTree = "<group>"; };
 		708F43B826D43557D527D7FD /* Settings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Settings.swift; sourceTree = "<group>"; };
-		72B73E3BBA67F8D6C74C8A42 /* Typer.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Typer.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		72B73E3BBA67F8D6C74C8A42 /* KhmerSwift.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = KhmerSwift.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A3A67CDA309E619CB63DC08E /* data */ = {isa = PBXFileReference; lastKnownFileType = folder; name = data; path = ../build/ios/data; sourceTree = SOURCE_ROOT; };
 		A8F898122321C27491A7557E /* KeyboardViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardViewController.swift; sourceTree = "<group>"; };
-		A92DD642FA59F160E40D71AF /* TyperKeyboard.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = TyperKeyboard.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		A92DD642FA59F160E40D71AF /* KhmerSwiftKeyboard.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = KhmerSwiftKeyboard.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		C344E890F40E1B619B5BAC6D /* KeyLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyLayout.swift; sourceTree = "<group>"; };
 		C4E71613BB4EF671F19668E7 /* ClipList.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipList.swift; sourceTree = "<group>"; };
 		D3C4BACC75A865F9D4505810 /* EmojiPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmojiPanel.swift; sourceTree = "<group>"; };
@@ -116,7 +116,7 @@
 				0BD512D6D978F97487669D6E /* KeyboardView.swift */,
 				A8F898122321C27491A7557E /* KeyboardViewController.swift */,
 				458250C8701710F7973DC1CF /* TouchLayer.swift */,
-				211267640A4E2108303010A3 /* TyperKeyboard.entitlements */,
+				211267640A4E2108303010A3 /* KhmerSwiftKeyboard.entitlements */,
 			);
 			path = Keyboard;
 			sourceTree = "<group>";
@@ -132,8 +132,8 @@
 		6D22CC79741A1CA335DE8B47 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				72B73E3BBA67F8D6C74C8A42 /* Typer.app */,
-				A92DD642FA59F160E40D71AF /* TyperKeyboard.appex */,
+				72B73E3BBA67F8D6C74C8A42 /* KhmerSwift.app */,
+				A92DD642FA59F160E40D71AF /* KhmerSwiftKeyboard.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -142,8 +142,8 @@
 			isa = PBXGroup;
 			children = (
 				1CB2D7875CF5533FD8455BE7 /* Assets.xcassets */,
-				1D1029D7CFD2ABB87FF03FC4 /* Typer.entitlements */,
-				28DBB4F68E84E2C1BE458854 /* TyperApp.swift */,
+				1D1029D7CFD2ABB87FF03FC4 /* KhmerSwift.entitlements */,
+				28DBB4F68E84E2C1BE458854 /* KhmerSwiftApp.swift */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -163,9 +163,9 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		4FFAB958451689A7D07135F8 /* Typer */ = {
+		4FFAB958451689A7D07135F8 /* KhmerSwift */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = 6DEFF5EBC9E22C1B0FB13BBD /* Build configuration list for PBXNativeTarget "Typer" */;
+			buildConfigurationList = 6DEFF5EBC9E22C1B0FB13BBD /* Build configuration list for PBXNativeTarget "KhmerSwift" */;
 			buildPhases = (
 				31A21A106BAF91E1E8DE5CD4 /* Sources */,
 				A150A9AAB85FC0FCAE9C51AE /* Resources */,
@@ -176,16 +176,16 @@
 			dependencies = (
 				592B046E23DC2C999170E8F3 /* PBXTargetDependency */,
 			);
-			name = Typer;
+			name = KhmerSwift;
 			packageProductDependencies = (
 			);
-			productName = Typer;
-			productReference = 72B73E3BBA67F8D6C74C8A42 /* Typer.app */;
+			productName = KhmerSwift;
+			productReference = 72B73E3BBA67F8D6C74C8A42 /* KhmerSwift.app */;
 			productType = "com.apple.product-type.application";
 		};
-		C0BE93FD1F9F8661704F79AC /* TyperKeyboard */ = {
+		C0BE93FD1F9F8661704F79AC /* KhmerSwiftKeyboard */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = 27E695AC7BD532D6D513C5B9 /* Build configuration list for PBXNativeTarget "TyperKeyboard" */;
+			buildConfigurationList = 27E695AC7BD532D6D513C5B9 /* Build configuration list for PBXNativeTarget "KhmerSwiftKeyboard" */;
 			buildPhases = (
 				70740D95456F3451E9512C3B /* Sources */,
 				D20BA6AF15854C88CF5440B5 /* Resources */,
@@ -195,11 +195,11 @@
 			);
 			dependencies = (
 			);
-			name = TyperKeyboard;
+			name = KhmerSwiftKeyboard;
 			packageProductDependencies = (
 			);
-			productName = TyperKeyboard;
-			productReference = A92DD642FA59F160E40D71AF /* TyperKeyboard.appex */;
+			productName = KhmerSwiftKeyboard;
+			productReference = A92DD642FA59F160E40D71AF /* KhmerSwiftKeyboard.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
@@ -221,7 +221,7 @@
 					};
 				};
 			};
-			buildConfigurationList = 917F6206B710004D00394EEB /* Build configuration list for PBXProject "Typer" */;
+			buildConfigurationList = 917F6206B710004D00394EEB /* Build configuration list for PBXProject "KhmerSwift" */;
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
@@ -235,8 +235,8 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				4FFAB958451689A7D07135F8 /* Typer */,
-				C0BE93FD1F9F8661704F79AC /* TyperKeyboard */,
+				4FFAB958451689A7D07135F8 /* KhmerSwift */,
+				C0BE93FD1F9F8661704F79AC /* KhmerSwiftKeyboard */,
 			);
 		};
 /* End PBXProject section */
@@ -265,7 +265,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				6C106D8174A95599DA727621 /* TyperApp.swift in Sources */,
+				6C106D8174A95599DA727621 /* KhmerSwiftApp.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -295,7 +295,7 @@
 /* Begin PBXTargetDependency section */
 		592B046E23DC2C999170E8F3 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			target = C0BE93FD1F9F8661704F79AC /* TyperKeyboard */;
+			target = C0BE93FD1F9F8661704F79AC /* KhmerSwiftKeyboard */;
 			targetProxy = F9038D86047C127D516B969E /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
@@ -305,9 +305,9 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				CODE_SIGN_ENTITLEMENTS = App/Typer.entitlements;
+				CODE_SIGN_ENTITLEMENTS = App/KhmerSwift.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				INFOPLIST_KEY_CFBundleDisplayName = "Smart Khmer Keyboard";
+				INFOPLIST_KEY_CFBundleDisplayName = "KhmerSwift";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
@@ -316,8 +316,8 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.hok.typer;
-				PRODUCT_NAME = Typer;
+				PRODUCT_BUNDLE_IDENTIFIER = com.hok.khmerswift;
+				PRODUCT_NAME = KhmerSwift;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
@@ -326,7 +326,7 @@
 		4EEDEB875F17CA27840E4745 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				CODE_SIGN_ENTITLEMENTS = Keyboard/TyperKeyboard.entitlements;
+				CODE_SIGN_ENTITLEMENTS = Keyboard/KhmerSwiftKeyboard.entitlements;
 				FRAMEWORK_SEARCH_PATHS = (
 					"$(inherited)",
 					"\"../build/ios\"",
@@ -337,8 +337,8 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.hok.typer.keyboard;
-				PRODUCT_NAME = TyperKeyboard;
+				PRODUCT_BUNDLE_IDENTIFIER = com.hok.khmerswift.keyboard;
+				PRODUCT_NAME = KhmerSwiftKeyboard;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
@@ -347,7 +347,7 @@
 		799032E0EF39BBEC44A96C23 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				CODE_SIGN_ENTITLEMENTS = Keyboard/TyperKeyboard.entitlements;
+				CODE_SIGN_ENTITLEMENTS = Keyboard/KhmerSwiftKeyboard.entitlements;
 				FRAMEWORK_SEARCH_PATHS = (
 					"$(inherited)",
 					"\"../build/ios\"",
@@ -358,8 +358,8 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.hok.typer.keyboard;
-				PRODUCT_NAME = TyperKeyboard;
+				PRODUCT_BUNDLE_IDENTIFIER = com.hok.khmerswift.keyboard;
+				PRODUCT_NAME = KhmerSwiftKeyboard;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
@@ -498,9 +498,9 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				CODE_SIGN_ENTITLEMENTS = App/Typer.entitlements;
+				CODE_SIGN_ENTITLEMENTS = App/KhmerSwift.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				INFOPLIST_KEY_CFBundleDisplayName = "Smart Khmer Keyboard";
+				INFOPLIST_KEY_CFBundleDisplayName = "KhmerSwift";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
@@ -509,8 +509,8 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.hok.typer;
-				PRODUCT_NAME = Typer;
+				PRODUCT_BUNDLE_IDENTIFIER = com.hok.khmerswift;
+				PRODUCT_NAME = KhmerSwift;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
@@ -519,7 +519,7 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		27E695AC7BD532D6D513C5B9 /* Build configuration list for PBXNativeTarget "TyperKeyboard" */ = {
+		27E695AC7BD532D6D513C5B9 /* Build configuration list for PBXNativeTarget "KhmerSwiftKeyboard" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				799032E0EF39BBEC44A96C23 /* Debug */,
@@ -528,7 +528,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
 		};
-		6DEFF5EBC9E22C1B0FB13BBD /* Build configuration list for PBXNativeTarget "Typer" */ = {
+		6DEFF5EBC9E22C1B0FB13BBD /* Build configuration list for PBXNativeTarget "KhmerSwift" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				D3C84C87C8047E1FFA5FD5E5 /* Debug */,
@@ -537,7 +537,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
 		};
-		917F6206B710004D00394EEB /* Build configuration list for PBXProject "Typer" */ = {
+		917F6206B710004D00394EEB /* Build configuration list for PBXProject "KhmerSwift" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				8F2616F68E9CF6750E702D6B /* Debug */,

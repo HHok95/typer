@@ -1,7 +1,7 @@
 import SwiftUI
 
 @main
-struct TyperApp: App {
+struct KhmerSwiftApp: App {
     var body: some Scene {
         WindowGroup { RootView() }
     }
@@ -68,23 +68,17 @@ private struct BrandIcon: View {
     }
 }
 
-/// Home and welcome titles. Khmer keeps the English name as the second line.
+/// Home and welcome titles. The name is KhmerSwift in both languages. The motto sits under it.
 private struct BrandHeading: View {
-    let khmer: Bool
     let motto: String
     var mottoSize: CGFloat = 19
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(khmer ? "ក្ដារចុចខ្មែរឆ្លាតវៃ" : "Smart Khmer Keyboard")
+            Text("KhmerSwift")
                 .font(.system(size: 40, weight: .bold))
                 .lineLimit(2)
                 .minimumScaleFactor(0.6)
-            if khmer {
-                Text("Smart Khmer Keyboard")
-                    .font(.system(size: 22, weight: .semibold))
-                    .opacity(0.6)
-            }
             Text(motto).font(.system(size: mottoSize, weight: .medium))
         }
     }
@@ -122,23 +116,23 @@ private struct Copy {
         featuresTitle: "មុខងារ",
         steps: [
             ("បើក Keyboards", "Settings › General › Keyboard › Keyboards"),
-            ("បន្ថែម Smart Khmer Keyboard", "ចុច Add New Keyboard ហើយជ្រើស Smart Khmer Keyboard"),
-            ("Allow Full Access", "ស្រេចចិត្ត៖ ចុច Smart Khmer Keyboard ហើយបើកវា ដើម្បីមានការញ័រ សំឡេង និងប្រវត្តិចម្លង"),
-            ("ចាប់ផ្តើមវាយ", "ចុចជាប់គ្រាប់ចុចរូបផែនដី ហើយជ្រើស Smart Khmer Keyboard"),
+            ("បន្ថែម KhmerSwift", "ចុច Add New Keyboard ហើយជ្រើស KhmerSwift"),
+            ("Allow Full Access", "ស្រេចចិត្ត៖ ចុច KhmerSwift ហើយបើកវា ដើម្បីមានការញ័រ សំឡេង និងប្រវត្តិចម្លង"),
+            ("ចាប់ផ្តើមវាយ", "ចុចជាប់គ្រាប់ចុចរូបផែនដី ហើយជ្រើស KhmerSwift"),
         ],
         clipTitle: "ប្រវត្តិចម្លង",
         clipDetail: "ចងចាំអ្វីដែលអ្នកចម្លង។ បិទវា នឹងលុបចោលទាំងអស់។",
         hapticTitle: "ញ័រពេលចុច",
         hapticLevels: ["បិទ", "ស្រាល", "មធ្យម", "ខ្លាំង"],
         aboutTitle: "ទូរស័ព្ទរបស់អ្នក ទិន្នន័យរបស់អ្នក",
-        about: "Full Access សម្រាប់តែការញ័រ សំឡេងចុច និងប្រវត្តិចម្លងប៉ុណ្ណោះ។ Smart Khmer Keyboard មិនប្រើអ៊ីនធឺណិតទេ ហើយអ្វីដែលអ្នកវាយ មិនចេញពីទូរស័ព្ទរបស់អ្នកឡើយ។ ក្តារចុចនៅតែដំណើរការពេញលេញ ទោះបីអ្នកមិនបើកក៏ដោយ។",
+        about: "Full Access សម្រាប់តែការញ័រ សំឡេងចុច និងប្រវត្តិចម្លងប៉ុណ្ណោះ។ KhmerSwift មិនប្រើអ៊ីនធឺណិតទេ ហើយអ្វីដែលអ្នកវាយ មិនចេញពីទូរស័ព្ទរបស់អ្នកឡើយ។ ក្តារចុចនៅតែដំណើរការពេញលេញ ទោះបីអ្នកមិនបើកក៏ដោយ។",
         madeBy: "បង្កើតដោយ Sokchhunly Nel · Bayon Labs",
         openSettings: "បើក Settings",
         tryTitle: "សាកវាយ",
         tryHere: "knhom tov sala rean",
         welcome: "សូមស្វាគមន៍",
         addKeyboard: "បន្ថែមក្តារចុច",
-        tryDetail: "ចុចក្នុងប្រអប់ខាងក្រោម ហើយវាយ knhom tov។ បើមិនឃើញ Smart Khmer Keyboard សូមចុចជាប់គ្រាប់ចុចរូបផែនដី។",
+        tryDetail: "ចុចក្នុងប្រអប់ខាងក្រោម ហើយវាយ knhom tov។ បើមិនឃើញ KhmerSwift សូមចុចជាប់គ្រាប់ចុចរូបផែនដី។",
         tour: [
             ("វាយដូចពេលឆាត", "វាយ knhom tov ជាអក្សរឡាតាំង ហើយចុចពាក្យដែលរំលេច ដើម្បីបានជា ខ្ញុំទៅ។"),
             ("មើលជម្រើសទាំងអស់", "ចុចលេខ ដើម្បីបើកបញ្ជី ហើយជ្រើសពាក្យដែលអ្នកចង់បាន។"),
@@ -155,23 +149,23 @@ private struct Copy {
         featuresTitle: "Features",
         steps: [
             ("Open Keyboards", "Settings › General › Keyboard › Keyboards"),
-            ("Add Smart Khmer Keyboard", "Tap Add New Keyboard and pick Smart Khmer Keyboard"),
-            ("Allow Full Access", "Optional: tap Smart Khmer Keyboard and turn it on for haptics, key sounds and clipboard history"),
-            ("Start typing", "Hold the globe key and choose Smart Khmer Keyboard"),
+            ("Add KhmerSwift", "Tap Add New Keyboard and pick KhmerSwift"),
+            ("Allow Full Access", "Optional: tap KhmerSwift and turn it on for haptics, key sounds and clipboard history"),
+            ("Start typing", "Hold the globe key and choose KhmerSwift"),
         ],
         clipTitle: "Clipboard history",
         clipDetail: "Keeps what you copy. Turning it off clears it.",
         hapticTitle: "Haptic feedback",
         hapticLevels: ["Off", "Light", "Medium", "Strong"],
         aboutTitle: "Your phone, your words",
-        about: "Full Access is only for haptics, key clicks and clipboard history. Smart Khmer Keyboard has no internet access, and nothing you type leaves your phone. The keyboard works fully without it.",
+        about: "Full Access is only for haptics, key clicks and clipboard history. KhmerSwift has no internet access, and nothing you type leaves your phone. The keyboard works fully without it.",
         madeBy: "Made by Sokchhunly Nel · Bayon Labs",
         openSettings: "Open Settings",
         tryTitle: "Try it",
         tryHere: "knhom tov sala rean",
         welcome: "Welcome",
         addKeyboard: "Add the keyboard",
-        tryDetail: "Tap the box below and type knhom tov. If you don't see Smart Khmer Keyboard, hold the globe key.",
+        tryDetail: "Tap the box below and type knhom tov. If you don't see KhmerSwift, hold the globe key.",
         tour: [
             ("Type like you chat", "Type knhom tov in Latin letters, then tap the highlighted word to get ខ្ញុំទៅ."),
             ("See every suggestion", "Tap the number to open the list, then pick the one you want."),
@@ -186,10 +180,10 @@ private struct Copy {
 struct SetupView: View {
     @State private var text = ""
     @FocusState private var typing: Bool
-    @AppStorage("khmer", store: UserDefaults(suiteName: "group.com.hok.typer")) private var khmer = true  // shared: the keyboard's tips follow it
+    @AppStorage("khmer", store: UserDefaults(suiteName: "group.com.hok.khmerswift")) private var khmer = true  // shared: the keyboard's tips follow it
     /// Shared with the Keyboard (settings only, same key as TyperCore's ClipSettings); on unless turned off.
-    @AppStorage("clipboardHistory", store: UserDefaults(suiteName: "group.com.hok.typer")) private var clipOn = true
-    @AppStorage("haptic", store: UserDefaults(suiteName: "group.com.hok.typer")) private var haptic = 2  // 0 off ... 3 strong; the keyboard reads it
+    @AppStorage("clipboardHistory", store: UserDefaults(suiteName: "group.com.hok.khmerswift")) private var clipOn = true
+    @AppStorage("haptic", store: UserDefaults(suiteName: "group.com.hok.khmerswift")) private var haptic = 2  // 0 off ... 3 strong; the keyboard reads it
     @State private var sheet: HomeSheet?
     /// Khmer stacks vowels and subscripts above and below the line, so wrapped Khmer needs more air.
     private var lineGap: CGFloat { khmer ? 7 : 2 }
@@ -237,7 +231,7 @@ struct SetupView: View {
                 Spacer()
                 LanguageSwitch(onHero: true)
             }
-            BrandHeading(khmer: khmer, motto: copy.tagline)
+            BrandHeading(motto: copy.tagline)
         }
         .foregroundColor(.heroFg)
         .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 48)
@@ -373,7 +367,7 @@ struct SetupView: View {
 }
 
 private struct LanguageSwitch: View {
-    @AppStorage("khmer", store: UserDefaults(suiteName: "group.com.hok.typer")) private var khmer = true  // shared: the keyboard's tips follow it
+    @AppStorage("khmer", store: UserDefaults(suiteName: "group.com.hok.khmerswift")) private var khmer = true  // shared: the keyboard's tips follow it
     /// On the inverted hero the selected pill uses the hero foreground. On the page it uses accent.
     var onHero = false
 
@@ -430,7 +424,7 @@ private struct OnboardingView: View {
     @State private var page = 0
     @State private var text = ""
     @FocusState private var typing: Bool
-    @AppStorage("khmer", store: UserDefaults(suiteName: "group.com.hok.typer")) private var khmer = true  // shared: the keyboard's tips follow it
+    @AppStorage("khmer", store: UserDefaults(suiteName: "group.com.hok.khmerswift")) private var khmer = true  // shared: the keyboard's tips follow it
     private var lineGap: CGFloat { khmer ? 7 : 2 }
     private var last: Int { tour.count + 2 }  // welcome, the tour, setup, then try
     private let tour = tourShots
@@ -472,7 +466,7 @@ private struct OnboardingView: View {
             Spacer()
             BrandIcon(side: 88, border: .sep)
             Text(copy.welcome).font(.system(size: 17, weight: .semibold)).foregroundColor(.muted)
-            BrandHeading(khmer: khmer, motto: copy.tagline, mottoSize: 22)
+            BrandHeading(motto: copy.tagline, mottoSize: 22)
                 .foregroundColor(.ink)
                 .lineSpacing(lineGap)
             HStack(spacing: 8) {

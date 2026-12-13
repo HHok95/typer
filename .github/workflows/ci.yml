@@ -139,9 +139,9 @@ jobs:
           name: ios-xcodeproj
           retention-days: 3
           path: |
-            ios/Typer.xcodeproj
+            ios/KhmerSwift.xcodeproj
             ios/Keyboard/Info.plist
-      - run: xcodebuild -project ios/Typer.xcodeproj -scheme Typer -destination 'generic/platform=iOS Simulator' ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build
+      - run: xcodebuild -project ios/KhmerSwift.xcodeproj -scheme KhmerSwift -destination 'generic/platform=iOS Simulator' ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build
 
   android-check: # Android Keyboard: engine for 3 ABIs, JVM fixture tests, debug APK (artifact); on v* tags the signed APK + AAB for the release
     runs-on: ubuntu-latest # the image ships the Android SDK and NDK
