@@ -112,7 +112,7 @@ public final class ClipList {
 /// The clipboard history switch, set in the Companion app and read by the Keyboard through the shared container
 /// (settings only). On unless it was turned off.
 public enum ClipSettings {
-    public static let group = "group.com.hok.typer"
+    public static let group = "group.com.hok.khmerswift"
     public static let key = "clipboardHistory"
     public static func isOn(_ defaults: UserDefaults?) -> Bool { defaults?.object(forKey: key) as? Bool ?? true }
 }

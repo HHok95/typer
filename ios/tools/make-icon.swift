@@ -1,6 +1,6 @@
-// Retired generator for the old ស mark. The iOS icon is the Swiss Press PNG pair
-// in AppIcon.appiconset (icon-light.png and icon-dark.png). Do not write this
-// script's output over those files.
+// Retired generator for the old ស mark. The iOS icon is the KhmerSwift Slipstream
+// PNG pair in AppIcon.appiconset (icon-light.png and icon-dark.png). Do not write
+// this script's output over those files.
 // swift ios/tools/make-icon.swift /tmp/retired-sa-icon.png
 import AppKit
 import UniformTypeIdentifiers

@@ -1,7 +1,7 @@
 #!/bin/sh
 # ios/build.sh          build build/ios/Typer.xcframework (the Rust engine for device + simulator)
 # ios/build.sh device   ...then generate the Xcode project, build, and install on the connected iPhone
-# ios/build.sh ipa      ...then archive unsigned and zip build/ios/Typer.ipa (re-sign it with Sideloadly etc.)
+# ios/build.sh ipa      ...then archive unsigned and zip build/ios/KhmerSwift.ipa (re-sign it with Sideloadly etc.)
 # ios/build.sh testflight  ...then archive signed and upload to TestFlight; needs ASC_KEY_PATH, ASC_KEY_ID, ASC_ISSUER_ID
 #                          (App Store Connect API key, Admin) and optional VERSION, BUILD
 set -eu
@@ -39,22 +39,22 @@ echo "built: $OUT/Typer.xcframework"
 
 if [ "${1:-}" = ipa ]; then
     (cd ios && xcodegen generate --quiet)
-    rm -rf "$OUT/Typer.xcarchive" "$OUT/ipa" "$OUT/Typer.ipa"
-    xcodebuild -project ios/Typer.xcodeproj -scheme Typer -configuration Release -destination 'generic/platform=iOS' \
-        -archivePath "$OUT/Typer.xcarchive" CODE_SIGNING_ALLOWED=NO archive -quiet
+    rm -rf "$OUT/KhmerSwift.xcarchive" "$OUT/ipa" "$OUT/KhmerSwift.ipa"
+    xcodebuild -project ios/KhmerSwift.xcodeproj -scheme KhmerSwift -configuration Release -destination 'generic/platform=iOS' \
+        -archivePath "$OUT/KhmerSwift.xcarchive" CODE_SIGNING_ALLOWED=NO archive -quiet
     mkdir -p "$OUT/ipa/Payload"
-    cp -R "$OUT/Typer.xcarchive/Products/Applications/Typer.app" "$OUT/ipa/Payload/"
-    (cd "$OUT/ipa" && zip -qry ../Typer.ipa Payload)
-    echo "built: $OUT/Typer.ipa"
+    cp -R "$OUT/KhmerSwift.xcarchive/Products/Applications/KhmerSwift.app" "$OUT/ipa/Payload/"
+    (cd "$OUT/ipa" && zip -qry ../KhmerSwift.ipa Payload)
+    echo "built: $OUT/KhmerSwift.ipa"
     exit 0
 fi
 if [ "${1:-}" = testflight ]; then
     (cd ios && xcodegen generate --quiet)
     AUTH="-allowProvisioningUpdates -authenticationKeyPath $ASC_KEY_PATH -authenticationKeyID $ASC_KEY_ID -authenticationKeyIssuerID $ASC_ISSUER_ID"
-    rm -rf "$OUT/Typer.xcarchive" "$OUT/export"
+    rm -rf "$OUT/KhmerSwift.xcarchive" "$OUT/export"
     # shellcheck disable=SC2086 # AUTH is a list of flags
-    xcodebuild -project ios/Typer.xcodeproj -scheme Typer -configuration Release -destination 'generic/platform=iOS' \
-        -archivePath "$OUT/Typer.xcarchive" MARKETING_VERSION="${VERSION:-0.1}" CURRENT_PROJECT_VERSION="${BUILD:-1}" \
+    xcodebuild -project ios/KhmerSwift.xcodeproj -scheme KhmerSwift -configuration Release -destination 'generic/platform=iOS' \
+        -archivePath "$OUT/KhmerSwift.xcarchive" MARKETING_VERSION="${VERSION:-0.1}" CURRENT_PROJECT_VERSION="${BUILD:-1}" \
         $AUTH archive -quiet
     cat >"$OUT/export.plist" <<PL
 <?xml version="1.0" encoding="UTF-8"?>
@@ -66,7 +66,7 @@ if [ "${1:-}" = testflight ]; then
 </dict></plist>
 PL
     # shellcheck disable=SC2086
-    xcodebuild -exportArchive -archivePath "$OUT/Typer.xcarchive" -exportOptionsPlist "$OUT/export.plist" \
+    xcodebuild -exportArchive -archivePath "$OUT/KhmerSwift.xcarchive" -exportOptionsPlist "$OUT/export.plist" \
         -exportPath "$OUT/export" $AUTH
     echo "uploaded to TestFlight: ${VERSION:-0.1} (${BUILD:-1})"
     exit 0
@@ -77,6 +77,6 @@ fi
 (cd ios && xcodegen generate --quiet)
 ID=$(xcrun devicectl list devices 2>/dev/null | awk '/connected/ && /physical/ { for (i = 1; i <= NF; i++) if ($i ~ /^[0-9A-F]{8}-[0-9A-F]{16}$/) { print $i; exit } }')
 [ -n "$ID" ] || { echo "no connected iPhone (plug in, unlock, trust this Mac)" >&2; exit 1; }
-xcodebuild -project ios/Typer.xcodeproj -scheme Typer -configuration Debug -destination "id=$ID" \
+xcodebuild -project ios/KhmerSwift.xcodeproj -scheme KhmerSwift -configuration Debug -destination "id=$ID" \
     -derivedDataPath "$OUT/derived" -allowProvisioningUpdates -allowProvisioningDeviceRegistration build -quiet
-xcrun devicectl device install app --device "$ID" "$OUT/derived/Build/Products/Debug-iphoneos/Typer.app"
+xcrun devicectl device install app --device "$ID" "$OUT/derived/Build/Products/Debug-iphoneos/KhmerSwift.app"

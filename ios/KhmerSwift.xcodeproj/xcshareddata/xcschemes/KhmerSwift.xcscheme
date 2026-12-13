@@ -16,9 +16,9 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "4FFAB958451689A7D07135F8"
-               BuildableName = "Typer.app"
-               BlueprintName = "Typer"
-               ReferencedContainer = "container:Typer.xcodeproj">
+               BuildableName = "KhmerSwift.app"
+               BlueprintName = "KhmerSwift"
+               ReferencedContainer = "container:KhmerSwift.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
       </BuildActionEntries>
@@ -32,9 +32,9 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "4FFAB958451689A7D07135F8"
-            BuildableName = "Typer.app"
-            BlueprintName = "Typer"
-            ReferencedContainer = "container:Typer.xcodeproj">
+            BuildableName = "KhmerSwift.app"
+            BlueprintName = "KhmerSwift"
+            ReferencedContainer = "container:KhmerSwift.xcodeproj">
          </BuildableReference>
       </MacroExpansion>
    </TestAction>
@@ -53,9 +53,9 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "4FFAB958451689A7D07135F8"
-            BuildableName = "Typer.app"
-            BlueprintName = "Typer"
-            ReferencedContainer = "container:Typer.xcodeproj">
+            BuildableName = "KhmerSwift.app"
+            BlueprintName = "KhmerSwift"
+            ReferencedContainer = "container:KhmerSwift.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </LaunchAction>
@@ -70,9 +70,9 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "4FFAB958451689A7D07135F8"
-            BuildableName = "Typer.app"
-            BlueprintName = "Typer"
-            ReferencedContainer = "container:Typer.xcodeproj">
+            BuildableName = "KhmerSwift.app"
+            BlueprintName = "KhmerSwift"
+            ReferencedContainer = "container:KhmerSwift.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </ProfileAction>

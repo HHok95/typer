@@ -4,7 +4,7 @@
 <dict>
 	<key>com.apple.security.application-groups</key>
 	<array>
-		<string>group.com.hok.typer</string>
+		<string>group.com.hok.khmerswift</string>
 	</array>
 </dict>
 </plist>

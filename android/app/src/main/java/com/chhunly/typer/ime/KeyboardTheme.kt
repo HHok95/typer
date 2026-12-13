@@ -150,7 +150,7 @@ class KeyboardTheme(
             onLayout = 0xFF062E6F.toInt(),
         )
 
-        // Typer's palette, from the iOS app (ios/App/TyperApp.swift): yellow f5c842, ink 1a1a1a, cream edeae3,
+        // Typer's palette, from the iOS app (ios/App/KhmerSwiftApp.swift): yellow f5c842, ink 1a1a1a, cream edeae3,
         // page f7f5f0 / 1d1c1a, card ffffff / 2a2926, muted 5f5b53 / a8a294; keys a step apart like the iOS Keyboard.
         val typerLight = KeyboardTheme(
             dark = false,

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Xcode Cloud runs this after clone, before it archives or tests ios/Typer.xcodeproj.
+# Xcode Cloud runs this after clone, before it archives or tests ios/KhmerSwift.xcodeproj.
 # Builds the Rust engine into build/ios and regenerates the Xcode project from project.yml.
 set -euo pipefail
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
@@ -16,7 +16,7 @@ rustup target add aarch64-apple-ios aarch64-apple-ios-sim
 
 sh ios/build.sh
 
-# project.yml is the source. Regenerating here keeps the shared Typer scheme and Keyboard Info.plist
+# project.yml is the source. Regenerating here keeps the shared KhmerSwift scheme and Keyboard Info.plist
 # in place even when the committed project is stale.
 brew install xcodegen
 (cd ios && xcodegen generate)
