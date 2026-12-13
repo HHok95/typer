@@ -2,6 +2,8 @@
 # Xcode Cloud runs this after clone, before it archives or tests ios/Typer.xcodeproj.
 # Builds the Rust engine into build/ios and regenerates the Xcode project from project.yml.
 set -euo pipefail
+export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+export HOMEBREW_NO_AUTO_UPDATE=1
 cd "$CI_PRIMARY_REPOSITORY_PATH"
 
 if ! command -v cargo >/dev/null 2>&1; then

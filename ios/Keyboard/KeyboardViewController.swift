@@ -155,9 +155,18 @@ final class KeyboardViewController: UIInputViewController {
     private let model = KeyboardModel()
     private var lexicon: [String] = []  // iOS's extra words for keyboards: contact names, text replacements
     private var wordsAllowed = false  // English word suggestions: plain text fields that allow autocorrection
+    /// Application Support, created if needed. Complete protection is set before any file in it is created.
+    private static func applicationSupportDirectory() -> URL? {
+        guard let url = try? FileManager.default.url(
+            for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+        else { return nil }
+        try? FileManager.default.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: url.path)
+        return url
+    }
+
     private lazy var clipList: ClipList = {
         // the Keyboard's own sandbox, no App Group: nothing else can read it
-        let dir = try? FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+        let dir = Self.applicationSupportDirectory()
         return ClipList(store: FileClipStore(url: (dir ?? FileManager.default.temporaryDirectory).appendingPathComponent("clips.json")))
     }()
     /// The Companion app's Clipboard history switch; readable only with Full Access.
@@ -167,14 +176,7 @@ final class KeyboardViewController: UIInputViewController {
     private static var sharedEngine: Engine?
     private static let engineQueue = Scheduler.background()  // the shared engine is not thread-safe: one queue for every controller
     private lazy var composer: Composer = {
-        let support = try? FileManager.default.url(
-            for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
-        if let support {
-            // Rust creates user.tsv with open(); a complete class on the directory is what new files inherit.
-            try? FileManager.default.setAttributes(
-                [.protectionKey: FileProtectionType.complete], ofItemAtPath: support.path)
-        }
-        let userDir = support?.path
+        let userDir = Self.applicationSupportDirectory()?.path
         if userDir == nil { Logger(subsystem: "com.hok.typer.keyboard", category: "engine").error("no Application Support dir, Learning disabled") }
         // one engine per process: iOS makes a new controller each time the keyboard shows, and a second copy of the
         // data (~20 MB) while an old controller lingers gets the extension killed for memory in long sessions

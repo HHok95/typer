@@ -21,20 +21,6 @@
                ReferencedContainer = "container:Typer.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
-         <BuildActionEntry
-            buildForTesting = "YES"
-            buildForRunning = "YES"
-            buildForProfiling = "YES"
-            buildForArchiving = "YES"
-            buildForAnalyzing = "YES">
-            <BuildableReference
-               BuildableIdentifier = "primary"
-               BlueprintIdentifier = "C0BE93FD1F9F8661704F79AC"
-               BuildableName = "TyperKeyboard.appex"
-               BlueprintName = "TyperKeyboard"
-               ReferencedContainer = "container:Typer.xcodeproj">
-            </BuildableReference>
-         </BuildActionEntry>
       </BuildActionEntries>
    </BuildAction>
    <TestAction
