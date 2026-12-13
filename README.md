@@ -36,6 +36,7 @@ curl -fsSL -o /tmp/Typer-macos.zip https://github.com/Bayon-Labs/typer/releases/
 mkdir -p ~/Library/Input\ Methods
 rm -rf ~/Library/Input\ Methods/Typer.app
 ditto -x -k /tmp/Typer-macos.zip ~/Library/Input\ Methods/
+# The xattr line skips Gatekeeper on a downloaded archive. Build from source with macos/build.sh install when you can.
 xattr -dr com.apple.quarantine ~/Library/Input\ Methods/Typer.app
 echo "Typer installed"
 ```
@@ -45,13 +46,14 @@ Got the zip from a friend or the [Releases page](https://github.com/Bayon-Labs/t
 ```sh
 cd ~/Downloads
 unzip -o Typer-macos.zip
+# The xattr line skips Gatekeeper. Build from source with macos/build.sh install when you can.
 xattr -dr com.apple.quarantine Typer.app
 mkdir -p ~/Library/Input\ Methods
 rm -rf ~/Library/Input\ Methods/Typer.app
 mv Typer.app ~/Library/Input\ Methods/
 ```
 
-> **Why the `xattr` line?** Typer isn't signed with a paid Apple Developer certificate yet, so macOS blocks it by default when it comes from the internet. This line removes that block for Typer only. Only run it if you trust where you got the zip.
+> **Why the `xattr` line?** Typer isn't signed with a paid Apple Developer certificate yet, so macOS blocks it by default when it comes from the internet. This line removes that block for Typer only. Clearing quarantine on a downloaded archive skips Gatekeeper. Build from source with `macos/build.sh install` instead, unless you downloaded the zip from this repo and you trust it.
 
 **2. Turn it on**
 
@@ -152,8 +154,7 @@ What you pick is saved locally so Typer can learn:
 | Linux | `~/.local/share/typer/` |
 
 ```
-user.tsv      words and word pairs you've picked
-picks.tsv     what you typed → what you chose
+user.tsv      words and word pairs you've picked (counts only, not the phrase you typed)
 settings.txt  your Typer Settings switches
 ```
 
@@ -180,7 +181,7 @@ Download and run the installer again (on a Mac you can also run the Terminal com
 ## Problems?
 
 - **No suggestions appear:** make sure Typer is the selected input source (check the menu bar). You may be in English mode; tap `Ctrl` once.
-- **macOS: "Typer can't be opened" or nothing happens:** run the `xattr` line from [the macOS install](#macos) again, then log out and back in.
+- **macOS: "Typer can't be opened" or nothing happens:** build from source with `macos/build.sh install` when you have a checkout. If you use a release zip from this repo, run the `xattr` line from [the macOS install](#macos) again, then log out and back in.
 - **macOS: old icon in the Globe switcher or menu bar:** run `killall -9 TextInputSwitcher TextInputMenuAgent` in Terminal (macOS restarts them), or log out and back in.
 - **Bad suggestion:** please report what you typed and what you expected at <https://github.com/Bayon-Labs/typer/issues>. These reports are how the engine improves.
 
@@ -200,8 +201,8 @@ engine/target/release/typer eval eval/test.tsv         # top-1 / top-3 accuracy
 Score per phrase = trigram LM (stupid backoff) − `SPELL_WEIGHT` × weighted edit distance(typed, spelling).
 Tunables live at the top of `engine/src/lib.rs`.
 
-User learning: picks append 1-3 gram counts to `$TYPER_USER/user.tsv` (default `data/user/`, boosted ×100 over corpus counts)
-and log `typed<TAB>chosen` to `picks.tsv`. C ABI for frontends: `engine/typer.h`.
+User learning: picks append 1-3 gram counts to `$TYPER_USER/user.tsv` (default `data/user/`, boosted ×100 over corpus counts).
+The typed phrase is not stored. C ABI for frontends: `engine/typer.h`.
 
 New words: add Khmer words one per line to `data/raw/words.txt` (no spelling needed): `data/romanize.py` guesses their
 chat spellings into `data/out/generated.tsv`, ranked below every known word. Words with a known spelling go in
@@ -223,7 +224,7 @@ Then System Settings → Keyboard → Input Sources → Edit → + → Khmer →
 
 Type `knhom tov sala rean`: ↓/↑ or Tab/Shift-Tab = move highlight, Enter = insert highlighted, 1-9 = pick, Esc = keep latin, Delete = edit, symbols join the phrase,
 tap Ctrl alone (nothing typed) = toggle English passthrough.
-Picks are learned into `~/Library/Application Support/Typer/` (`user.tsv`, `picks.tsv`).
+Picks are learned into `~/Library/Application Support/Typer/` (`user.tsv`).
 After a rebuild, `install` restarts the input method; if it still looks stale, switch input source away and back.
 
 ### Windows input method

@@ -251,7 +251,7 @@ struct Path_ {
 }
 
 impl Engine {
-    /// `dir` holds lexicon.tsv + ngrams.tsv; `user_dir` (created on first pick) holds user.tsv + picks.tsv.
+    /// `dir` holds lexicon.tsv + ngrams.tsv; `user_dir` (created on first pick) holds user.tsv.
     pub fn load(dir: &Path, user_dir: Option<&Path>) -> std::io::Result<Engine> {
         let mut words = Vec::new();
         let mut spellings = Vec::new();
@@ -350,8 +350,9 @@ impl Engine {
     }
 
     /// Remember that `typed` produced suggestion `s`: its 1-3 grams get user counts,
-    /// appended to user.tsv; the pick is logged to picks.tsv (future eval / training data).
+    /// appended to user.tsv. The typed phrase is not written to disk.
     pub fn learn(&mut self, typed: &str, s: &Suggestion) -> std::io::Result<()> {
+        let _ = typed; // the phrase is not written; only n-gram counts go to user.tsv
         if !self.setting("learn") {
             return Ok(());
         }
@@ -379,8 +380,7 @@ impl Engine {
         // process appended in between, a failed write) leaves the stamp stale so the next sync re-reads.
         let want = self.user_seen.get().map_or(0, |s| s.1) + lines.len() as u64;
         self.user_seen.set(user_stamp(dir).filter(|s| s.1 == want));
-        wrote?;
-        append("picks.tsv", &format!("{}\t{}\n", typed.trim(), s.text))
+        wrote
     }
 
     /// Learn the `index`-th suggestion for `input` (same order `suggest` returned).
@@ -792,7 +792,9 @@ mod tests {
         assert_eq!(e.suggest("ah ach", 1)[0].text, "អាអាចម៍");
         let reloaded = Engine::load(&dir, Some(&user)).unwrap();
         assert_eq!(reloaded.suggest("ah ach", 1)[0].text, "អាអាចម៍");
-        assert!(fs::read_to_string(user.join("picks.tsv")).unwrap().contains("ah ach\tអាអាចម៍"));
+        assert!(!user.join("picks.tsv").exists(), "typed phrases are not logged");
+        let learned = fs::read_to_string(user.join("user.tsv")).unwrap();
+        assert!(learned.contains("អាចម៍") && !learned.contains("ah ach"), "user.tsv records word counts only: {learned}");
         fs::remove_dir_all(&user).unwrap();
     }
 

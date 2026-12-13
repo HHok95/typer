@@ -334,7 +334,8 @@ scenario_learn() { # Pick a non-first Suggestion from the panel; after a Keyboar
     tap $xy
     sleep 0.5
     check "learn: picked" "អាអាចម៍" "$(field_text)"
-    check "learn: picks.tsv" "ah ach	អាអាចម៍" "$(picks)"
+    if [ -z "$(picks)" ]; then log "PASS learn: picks.tsv absent"; else log "FAIL learn: picks.tsv written: $(picks)"; FAILED=1; fi
+    check "learn: user.tsv" "អាអាចម៍" "$("$ADB" shell run-as $PKG cat files/user/user.tsv 2>/dev/null || true)"
     restart_keyboard
     open_app || { FAILED=1; return; }
     type_keys "ah ach"

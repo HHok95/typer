@@ -14,8 +14,8 @@ object EngineData {
     fun userDir(context: Context): File = File(context.filesDir, "user")
 
     /**
-     * "Reset what Typer learned", from the Companion app: deletes user.tsv (the learned counts) and picks.tsv (the
-     * log of picks). The Keyboard's engine checks user.tsv before each Suggestion and re-reads it when it changes or
+     * "Reset what Typer learned", from the Companion app: deletes user.tsv (the learned counts) and any legacy
+     * picks.tsv. The Keyboard's engine checks user.tsv before each Suggestion and re-reads it when it changes or
      * disappears, so the reset takes effect on the next keystroke without restarting the Keyboard.
      */
     fun resetLearning(context: Context) {

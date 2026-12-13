@@ -55,7 +55,12 @@ EOF
 cp macos/Info.plist "$APP/Contents/"
 cp macos/icon.tiff "$APP/Contents/Resources/"
 cp data/out/lexicon.tsv data/out/generated.tsv data/out/ngrams.tsv data/out/english.tsv "$APP/Contents/Resources/data/"
-codesign --force --deep -s - "$APP"
+# `-` is an ad-hoc signature for a local self-build. Set CODESIGN_IDENTITY to a Developer ID for a build you share.
+CODESIGN_IDENTITY="${CODESIGN_IDENTITY:--}"
+codesign --force --deep -s "$CODESIGN_IDENTITY" "$APP"
+if [ "$CODESIGN_IDENTITY" = "-" ]; then
+    echo "note: ad-hoc signature (CODESIGN_IDENTITY=-). Gatekeeper still blocks this app when someone else downloads it. Build from source on that Mac, or sign with a Developer ID."
+fi
 
 case "${1:-}" in
 install)

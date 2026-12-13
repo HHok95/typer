@@ -1,11 +1,11 @@
 name: Typer
 options:
-  bundleIdPrefix: com.bayonlabs
+  bundleIdPrefix: com.hok
   deploymentTarget:
     iOS: "17.0"
 settings:
   base:
-    DEVELOPMENT_TEAM: ZKMSG7Z579
+    DEVELOPMENT_TEAM: WPWZ796UU8
     CODE_SIGN_STYLE: Automatic
     SWIFT_VERSION: "5.9"
     GENERATE_INFOPLIST_FILE: YES
@@ -19,12 +19,12 @@ targets:
     entitlements:
       path: App/Typer.entitlements
       properties:
-        com.apple.security.application-groups: [group.com.bayonlabs.typer]
+        com.apple.security.application-groups: [group.com.hok.typer]
     dependencies:
       - target: TyperKeyboard
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.bayonlabs.typer
+        PRODUCT_BUNDLE_IDENTIFIER: com.hok.typer
         PRODUCT_NAME: Typer
         INFOPLIST_KEY_CFBundleDisplayName: សរសេរ
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
@@ -50,7 +50,7 @@ targets:
     entitlements:
       path: Keyboard/TyperKeyboard.entitlements
       properties:
-        com.apple.security.application-groups: [group.com.bayonlabs.typer]
+        com.apple.security.application-groups: [group.com.hok.typer]
     info:
       path: Keyboard/Info.plist
       properties:
@@ -67,5 +67,5 @@ targets:
             RequestsOpenAccess: true
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.bayonlabs.typer.keyboard
+        PRODUCT_BUNDLE_IDENTIFIER: com.hok.typer.keyboard
         PRODUCT_NAME: TyperKeyboard
