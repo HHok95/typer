@@ -64,15 +64,16 @@ struct KeyboardView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .clipped()
         }
+        .background(KeyStyle.tray)
         .ignoresSafeArea()
     }
 
     // MARK: coach mark
 
-    /// The yellow ring on what `model.tip` points at; its bubble is in TipStrip, above the keyboard's own top.
+    /// The ring on what `model.tip` points at; its bubble is in TipStrip, above the keyboard's own top.
     @ViewBuilder private func tipOverlay(keys: [Key], width: CGFloat) -> some View {
         if let tip = model.tip, let target = Self.tipTarget(tip, keys: keys, width: width) {
-            RoundedRectangle(cornerRadius: 8).stroke(KeyStyle.mode.background, lineWidth: 2)
+            RoundedRectangle(cornerRadius: KeyStyle.radius, style: .circular).stroke(KeyStyle.mode.background, lineWidth: 2)
                 .frame(width: target.width, height: target.height).offset(x: target.minX, y: target.minY)
                 .allowsHitTesting(false)
             .transition(.opacity)
@@ -104,7 +105,7 @@ struct KeyboardView: View {
         case .symbols: return Look(text: model.page == .numbers ? "#+=" : "123", fontSize: 16)
         case .page: return Look(text: model.emojiSearching ? "ABC" : model.page == .letters ? "123" : model.layout == .khmer ? "កខគ" : "ABC", fontSize: 16)
         case .emoji: return Look(image: "face.smiling")
-        case .clipboard: return Look(image: "clipboard", style: model.showClipboard ? .mode : .switcher, label: "Clipboard")  // a utility key like the layout switch; yellow while its panel is open
+        case .clipboard: return Look(image: "clipboard", style: model.showClipboard ? .mode : .switcher, label: "Clipboard")  // a utility key like the layout switch; filled while its panel is open
         case .fresh: return Look(image: "clipboard", style: .letter, label: "Paste \(model.fresh ?? "")")  // drawn in keyView: icon and text
         case .backspace: return Look(image: "delete.left")
         case .globe: return Look(image: "globe")
@@ -127,8 +128,7 @@ struct KeyboardView: View {
         let l = look(key.action)
         let previewed = isPreviewed(key)
         let bar = key.action == .fresh
-        // light: letters press grey, function keys white; dark (every key one grey): any key presses lighter
-        let pressedBackground = dynamic(light: KeyStyle.functionLight, dark: UIColor(white: 0.42, alpha: 1))
+        let fill = isPressed(key) && !previewed ? KeyStyle.pressed : bar ? Color.clear : l.style.background
         return Group {
             if key.action == .fresh {
                 HStack(spacing: 6) {
@@ -148,26 +148,28 @@ struct KeyboardView: View {
         }
         .opacity(model.trackpad ? 0 : 1)  // the trackpad blanks the labels, not the key shapes
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(isPressed(key) && !previewed ? pressedBackground : bar ? Color.clear : l.style.background)
-        .cornerRadius(5)
+        .background(fill)
+        .clipShape(RoundedRectangle(cornerRadius: KeyStyle.radius, style: .circular))
         .opacity(model.trackpad ? 0.6 : 1)
         .overlay {  // the Fresh clip reads like an iOS QuickType suggestion: plain text between thin dividers
             if bar {
                 HStack { divider; Spacer(); divider }
+            } else {
+                KeyBorder(style: l.style)
             }
         }
         .opacity(key.action == .mode && !model.canToggle || key.action == .slot && model.layoutForced ? 0.4 : 1)  // dimmed when the mode is forced (password, email, number) or a Phrase is open
     }
 
-    private var divider: some View { Rectangle().fill(Color.secondary.opacity(0.4)).frame(width: 0.5).padding(.vertical, 8) }
+    private var divider: some View { Rectangle().fill(KeyStyle.bevel).frame(width: KeyStyle.hairline).padding(.vertical, 8) }
 
     /// The character above the finger.
     private func preview(_ key: Key) -> some View {
-        Text(look(key.action).text ?? "").font(.system(size: 36)).foregroundColor(.primary)
+        Text(look(key.action).text ?? "").font(.system(size: 36)).foregroundColor(KeyStyle.letterFg)
             .lineLimit(1).minimumScaleFactor(0.5)  // wide Khmer letters (ឈ ឡ ញ) shrink instead of clipping
             .frame(width: key.rect.width + 6, height: 52)
-            .background(RoundedRectangle(cornerRadius: 8).fill(KeyStyle.letter.background))
-            .shadow(color: .black.opacity(0.35), radius: 2, x: 0, y: 1)
+            .background(RoundedRectangle(cornerRadius: KeyStyle.radius, style: .circular).fill(KeyStyle.popup))
+            .overlay(RoundedRectangle(cornerRadius: KeyStyle.radius, style: .circular).strokeBorder(KeyStyle.bevel, lineWidth: KeyStyle.hairline))
             .offset(x: key.rect.minX - 3, y: key.rect.minY - 46)
     }
 
@@ -175,16 +177,16 @@ struct KeyboardView: View {
     private func longPressPanel(_ p: LongPressPanel) -> some View {
         let all = p.cells.reduce(p.cells[0]) { $0.union($1) }
         return ZStack(alignment: .topLeading) {
-            RoundedRectangle(cornerRadius: 8).fill(KeyStyle.letter.background)
-                .shadow(color: .black.opacity(0.35), radius: 2, x: 0, y: 1)
+            RoundedRectangle(cornerRadius: KeyStyle.radius, style: .circular).fill(KeyStyle.popup)
+                .overlay(RoundedRectangle(cornerRadius: KeyStyle.radius, style: .circular).strokeBorder(KeyStyle.bevel, lineWidth: KeyStyle.hairline))
                 .frame(width: all.width, height: all.height)
             ForEach(p.cells.indices, id: \.self) { i in
                 let label = KhmerKeys.optionLabel(for: p.options[i])
                 let selected = i == model.panelSelected
                 optionText(label)
-                    .foregroundColor(selected ? KeyStyle.mode.foreground : .primary)  // Typer's yellow, like the ខ/EN key
+                    .foregroundColor(selected ? KeyStyle.mode.foreground : KeyStyle.letterFg)
                     .frame(width: p.cells[i].width, height: p.cells[i].height)
-                    .background(selected ? RoundedRectangle(cornerRadius: 6).fill(KeyStyle.mode.background) : nil)
+                    .background(selected ? RoundedRectangle(cornerRadius: KeyStyle.selectedRadius, style: .circular).fill(KeyStyle.mode.background) : nil)
                     .offset(x: p.cells[i].minX - all.minX, y: 0)
             }
         }
@@ -213,8 +215,8 @@ struct KeyboardView: View {
                     .padding(.horizontal, 10)
                     .foregroundColor(KeyStyle.mode.foreground)
                     .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
-                    .background(KeyStyle.mode.background)  // Typer's yellow, like the ខ/EN key
-                    .cornerRadius(8)
+                    .background(KeyStyle.mode.background)
+                    .clipShape(RoundedRectangle(cornerRadius: KeyStyle.radius, style: .circular))
                     .onTouchUp { onCandidate(0) }
                 barButton(HStack(spacing: 3) {  // how many Suggestions the panel holds
                     Text("\(model.suggestions.count)").font(.system(size: 16, weight: .semibold))
@@ -226,18 +228,18 @@ struct KeyboardView: View {
         .frame(height: 40)
     }
 
-    /// English mode, same order as the Khmer bar: the best word in yellow, the next, then what you typed (in quotes).
+    /// English mode, same order as the Khmer bar: the best word in accentText, the next, then what you typed (in quotes).
     private var englishBar: some View {
         let w = model.englishWords
         let order = Array(w.indices.dropFirst()) + [0]
-        // like iOS QuickType: plain words between thin dividers; the best one in Typer's yellow (darker on light, to stay readable)
+        // like iOS QuickType: plain words between thin dividers; the best one in accentText
         return HStack(spacing: 0) {
             ForEach(Array(order.enumerated()), id: \.element) { n, i in
                 if n > 0 { divider.frame(height: 36) }
                 Text(i == 0 ? "\u{201C}\(w[0])\u{201D}" : w[i])
                     .font(.system(size: 17, weight: i == 1 ? .semibold : .regular))
                     .lineLimit(1).minimumScaleFactor(0.7)
-                    .foregroundColor(i == 1 ? KeyStyle.amber : .primary)
+                    .foregroundColor(i == 1 ? KeyStyle.accentText : KeyStyle.sys)
                     .frame(maxWidth: .infinity, minHeight: 36)
                     .contentShape(Rectangle())
                     .onTouchUp { onEnglishWord(i) }
@@ -258,7 +260,8 @@ struct KeyboardView: View {
         label.foregroundColor(style.foreground)
             .frame(width: KeyLayout.slotWidth, height: 36)
             .background(style.background)
-            .cornerRadius(8)
+            .clipShape(RoundedRectangle(cornerRadius: KeyStyle.radius, style: .circular))
+            .overlay { KeyBorder(style: style) }
             .onTouchUp(action)
     }
 
@@ -287,19 +290,19 @@ struct KeyboardView: View {
                     .overlay(alignment: .trailing) {  // on top of the row, so its taps pin instead of paste
                         Button { onPinClip(c) } label: {
                             Image(systemName: c.isPinned ? "pin.fill" : "pin").font(.system(size: 16))
-                                .foregroundColor(c.isPinned ? .primary : .secondary)
+                                .foregroundColor(c.isPinned ? KeyStyle.letterFg : KeyStyle.sys)
                                 .frame(width: 44, height: 44).contentShape(Rectangle())
                         }
                         .accessibilityLabel(c.isPinned ? "Unpin" : "Pin")
                     }
             }
             if model.clips.isEmpty {
-                Text("Text you copy shows here for an hour").font(.system(size: 16)).foregroundColor(.secondary)
+                Text("Text you copy shows here for an hour").font(.system(size: 16)).foregroundColor(KeyStyle.sys)
                     .multilineTextAlignment(.center).padding(.horizontal, 12).padding(.vertical, 20)
                     .frame(maxWidth: .infinity)
             } else if model.clips.contains(where: { !$0.isPinned }) {
                 Button(action: onClearClips) {  // an action, not a Clip: red and centred, like iOS's destructive buttons
-                    Text("Clear all").font(.system(size: 17, weight: .semibold)).foregroundColor(.red)
+                    Text("Clear all").font(.system(size: 17, weight: .semibold)).foregroundColor(KeyStyle.letterFg)
                         .frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
                 }
             }
@@ -313,8 +316,9 @@ struct KeyboardView: View {
         }
         .contentMargins(.vertical, 4, for: .scrollContent)
         .noScrollEdgeBlur()
-        .background(KeyStyle.letter.background.opacity(0.5))
-        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))  // clips rows, dividers and press highlight
+        .background(KeyStyle.popup)
+        .clipShape(RoundedRectangle(cornerRadius: KeyStyle.radius, style: .circular))
+        .overlay(RoundedRectangle(cornerRadius: KeyStyle.radius, style: .circular).strokeBorder(KeyStyle.bevel, lineWidth: KeyStyle.hairline))
     }
 
     private func panelRow(_ text: AttributedString, number: Int? = nil, bold: Bool = false, tag: String? = nil,
@@ -323,32 +327,69 @@ struct KeyboardView: View {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 if !plain {  // a Clip row is one line with no number column
                     Text(number.map(String.init) ?? "").font(.system(size: 14, weight: .semibold).monospacedDigit())
-                        .foregroundColor(.secondary).frame(width: 20, alignment: .trailing)  // the abc row keeps the space, so text lines up
+                        .foregroundColor(KeyStyle.sys).frame(width: 20, alignment: .trailing)  // the abc row keeps the space, so text lines up
                 }
                 Text(text).font(.system(size: 20, weight: bold ? .bold : .regular)).lineSpacing(6)
                     .multilineTextAlignment(.leading).lineLimit(plain ? 1 : nil)  // tail ellipsis
                 Spacer(minLength: 0)
                 if pinButton { Color.clear.frame(width: 32) }  // room for the pin button laid over the row
                 if let tag {
-                    Text(tag).font(.system(size: 12)).foregroundColor(.secondary)
+                    Text(tag).font(.system(size: 12)).foregroundColor(KeyStyle.sys)
                         .padding(.horizontal, 6).padding(.vertical, 2)
-                        .background(Color(.systemGray5)).cornerRadius(4)
+                        .background(KeyStyle.function.background)
+                        .clipShape(RoundedRectangle(cornerRadius: KeyStyle.selectedRadius, style: .circular))
                 }
             }
             .padding(.horizontal, 12).padding(.vertical, 10)
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             .contentShape(Rectangle())
         }
-        .foregroundColor(.primary)
+        .foregroundColor(KeyStyle.letterFg)
         .overlay(alignment: .bottom) { Divider().padding(.horizontal, 12) }
     }
 }
 
 enum KeyStyle {
     case letter, function, prominent, mode, switcher
-    static let functionLight = UIColor(red: 0.68, green: 0.71, blue: 0.75, alpha: 1)
-    /// Typer's yellow as text: #f5c842 on dark keys, a darker amber on white ones.
-    static let amber = dynamic(light: UIColor(red: 0.65, green: 0.47, blue: 0, alpha: 1), dark: UIColor(red: 0xf5 / 255, green: 0xc8 / 255, blue: 0x42 / 255, alpha: 1))
+    /// Letter keys, function keys, the suggestion pill, bar buttons, the long-press popup, the preview bubble, and panels.
+    static let radius: CGFloat = 3.5
+    /// Selected cell inside a long-press popup.
+    static let selectedRadius: CGFloat = 2
+    static var hairline: CGFloat { 1 / UIScreen.main.scale }
+
+    static let tray = dynamic(light: rgb(0xF7, 0xF7, 0xF7), dark: rgb(0x0D, 0x0D, 0x0D))
+    static let trayUI = UIColor { $0.userInterfaceStyle == .dark ? rgb(0x0D, 0x0D, 0x0D) : rgb(0xF7, 0xF7, 0xF7) }
+    static let pressed = dynamic(light: rgb(0xDC, 0xDC, 0xDC), dark: rgb(0x2E, 0x2E, 0x2E))
+    static let pressedUI = UIColor { $0.userInterfaceStyle == .dark ? rgb(0x2E, 0x2E, 0x2E) : rgb(0xDC, 0xDC, 0xDC) }
+    static let bevel = dynamic(light: rgb(0xD4, 0xD4, 0xD4), dark: rgb(0x2E, 0x2E, 0x2E))
+    static let letterFg = dynamic(light: rgb(0x0A, 0x0A, 0x0A), dark: rgb(0xF5, 0xF5, 0xF5))
+    static let switcherFg = dynamic(light: rgb(0x0A, 0x0A, 0x0A), dark: rgb(0xF5, 0xF5, 0xF5))
+    static let accentText = dynamic(light: rgb(0x0A, 0x0A, 0x0A), dark: rgb(0xF5, 0xF5, 0xF5))
+    static let popup = dynamic(light: rgb(0xFF, 0xFF, 0xFF), dark: rgb(0x16, 0x16, 0x16))
+    static let sys = dynamic(light: rgb(0x5C, 0x5C, 0x5C), dark: rgb(0x9A, 0x9A, 0x9A))
+}
+
+/// Flat 1px inset hairline on letter and function keys. Outlined secondary keys use a 1.5pt `switcherFg` stroke.
+/// Mode, prominent, and the suggestion pill have no border.
+struct KeyBorder: View {
+    var style: KeyStyle
+    var radius: CGFloat = KeyStyle.radius
+    var body: some View {
+        switch style {
+        case .switcher:
+            RoundedRectangle(cornerRadius: radius, style: .circular)
+                .strokeBorder(KeyStyle.switcherFg, lineWidth: 1.5)
+        case .letter, .function:
+            RoundedRectangle(cornerRadius: radius, style: .circular)
+                .strokeBorder(KeyStyle.bevel, lineWidth: KeyStyle.hairline)
+        case .mode, .prominent:
+            EmptyView()
+        }
+    }
+}
+
+private func rgb(_ r: Int, _ g: Int, _ b: Int) -> UIColor {
+    UIColor(red: CGFloat(r) / 255, green: CGFloat(g) / 255, blue: CGFloat(b) / 255, alpha: 1)
 }
 
 private func dynamic(light: UIColor, dark: UIColor) -> Color {
@@ -358,19 +399,18 @@ private func dynamic(light: UIColor, dark: UIColor) -> Color {
 extension KeyStyle {
     var background: Color {
         switch self {
-        case .letter: return dynamic(light: .white, dark: UIColor(white: 0.27, alpha: 1))  // iOS 26 dark: every key one grey
-        case .function: return dynamic(light: .white, dark: UIColor(white: 0.27, alpha: 1))  // iOS 26 light: every key white too
-        case .prominent: return .accentColor
-        case .mode: return Color(red: 0xf5 / 255, green: 0xc8 / 255, blue: 0x42 / 255)  // #f5c842, Typer's yellow (macOS mode badge)
-        case .switcher: return KeyStyle.mode.background.opacity(0.5)  // a tint of Typer's yellow: the secondary of the solid ខ/EN key
+        case .letter: return dynamic(light: rgb(0xFF, 0xFF, 0xFF), dark: rgb(0x16, 0x16, 0x16))
+        case .function: return dynamic(light: rgb(0xED, 0xED, 0xED), dark: rgb(0x0D, 0x0D, 0x0D))
+        case .prominent, .mode: return dynamic(light: rgb(0x0A, 0x0A, 0x0A), dark: rgb(0xF5, 0xF5, 0xF5))
+        case .switcher: return dynamic(light: rgb(0xFF, 0xFF, 0xFF), dark: rgb(0x0D, 0x0D, 0x0D))
         }
     }
     var foreground: Color {
         switch self {
-        case .prominent: return .white
-        case .mode: return Color(white: 0.1)  // dark on yellow in light and dark mode
-        case .switcher: return KeyStyle.amber  // darker on light, to stay readable on the tint
-        default: return .primary
+        case .letter: return Self.letterFg
+        case .function: return dynamic(light: rgb(0x0A, 0x0A, 0x0A), dark: rgb(0xF5, 0xF5, 0xF5))
+        case .prominent, .mode: return dynamic(light: rgb(0xF7, 0xF7, 0xF7), dark: rgb(0x0D, 0x0D, 0x0D))
+        case .switcher: return Self.switcherFg
         }
     }
 }
@@ -414,7 +454,7 @@ struct TipStrip: View {
                     Text(tip.text(khmer: model.tipKhmer)).font(.system(size: 14)).foregroundColor(KeyStyle.mode.foreground)
                         .lineLimit(1).minimumScaleFactor(0.7)
                         .padding(.horizontal, 12).frame(height: 32)
-                        .background(RoundedRectangle(cornerRadius: 10).fill(KeyStyle.mode.background))
+                        .background(RoundedRectangle(cornerRadius: KeyStyle.radius, style: .circular).fill(KeyStyle.mode.background))
                         .background(GeometryReader { g in Color.clear.onAppear { bubbleWidth = g.size.width }
                             .onChange(of: g.size.width) { bubbleWidth = $1 } })
                     TipCaret().offset(x: min(max(target.midX - x - 6, 10), max(bubbleWidth - 22, 10)))
