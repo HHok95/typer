@@ -7,22 +7,86 @@ struct TyperApp: App {
     }
 }
 
-/// Typer's palette: the app icon's ink and cream, and the yellow of the mode key and macOS badge.
+/// Swiss Press palette. Light and dark are inverted on the hero and flat everywhere else.
 private extension Color {
-    static let yellow = Color(red: 0xf5 / 255, green: 0xc8 / 255, blue: 0x42 / 255)
-    static let ink = Color(red: 0x1a / 255, green: 0x1a / 255, blue: 0x1a / 255)
-    static let cream = Color(red: 0xed / 255, green: 0xea / 255, blue: 0xe3 / 255)
-    /// Page and card colours that follow light and dark mode.
-    static let page = dynamic(light: (0xf7, 0xf5, 0xf0), dark: (0x1d, 0x1c, 0x1a))
-    static let card = dynamic(light: (0xff, 0xff, 0xff), dark: (0x2a, 0x29, 0x26))
-    static let darkCard = dynamic(light: (0x1a, 0x1a, 0x1a), dark: (0x2a, 0x29, 0x26))
-    static let muted = dynamic(light: (0x5f, 0x5b, 0x53), dark: (0xa8, 0xa2, 0x94))
+    static let hero = dynamic(light: (0x0A, 0x0A, 0x0A), dark: (0xF5, 0xF5, 0xF5))
+    static let heroFg = dynamic(light: (0xF7, 0xF7, 0xF7), dark: (0x0D, 0x0D, 0x0D))
+    static let page = dynamic(light: (0xF7, 0xF7, 0xF7), dark: (0x0D, 0x0D, 0x0D))
+    static let card = dynamic(light: (0xFF, 0xFF, 0xFF), dark: (0x0D, 0x0D, 0x0D))
+    static let darkCard = dynamic(light: (0xFF, 0xFF, 0xFF), dark: (0x0D, 0x0D, 0x0D))
+    static let darkCardFg = dynamic(light: (0x0A, 0x0A, 0x0A), dark: (0xF5, 0xF5, 0xF5))
+    static let ink = dynamic(light: (0x0A, 0x0A, 0x0A), dark: (0xF5, 0xF5, 0xF5))
+    static let muted = dynamic(light: (0x5C, 0x5C, 0x5C), dark: (0xA3, 0xA3, 0xA3))
+    static let accent = dynamic(light: (0x0A, 0x0A, 0x0A), dark: (0xF5, 0xF5, 0xF5))
+    static let accentFg = dynamic(light: (0xF7, 0xF7, 0xF7), dark: (0x0D, 0x0D, 0x0D))
+    static let sep = dynamic(light: (0xD4, 0xD4, 0xD4), dark: (0x2E, 0x2E, 0x2E))
+    static let track = dynamic(light: (0xD4, 0xD4, 0xD4), dark: (0x2E, 0x2E, 0x2E))
 
     static func dynamic(light: (Int, Int, Int), dark: (Int, Int, Int)) -> Color {
         func ui(_ c: (Int, Int, Int)) -> UIColor {
             UIColor(red: CGFloat(c.0) / 255, green: CGFloat(c.1) / 255, blue: CGFloat(c.2) / 255, alpha: 1)
         }
         return Color(UIColor { $0.userInterfaceStyle == .dark ? ui(dark) : ui(light) })
+    }
+}
+
+/// Braun-flat radii. Cards are 4pt. Controls are 3pt outside and 2pt on the inner thumb.
+private enum Swiss {
+    static let card: CGFloat = 4
+    static let control: CGFloat = 3
+    static let thumb: CGFloat = 2
+    static let icon: CGFloat = 14
+    static var hairline: CGFloat { 1 / UIScreen.main.scale }
+}
+
+private extension View {
+    func swissCard(fill: Color = .card, border: Color = .sep, width: CGFloat? = nil) -> some View {
+        let line = width ?? Swiss.hairline
+        return background(RoundedRectangle(cornerRadius: Swiss.card, style: .circular).fill(fill))
+            .overlay(RoundedRectangle(cornerRadius: Swiss.card, style: .circular).strokeBorder(border, lineWidth: line))
+    }
+
+    func swissButton() -> some View {
+        foregroundColor(Color.accentFg)
+            .frame(maxWidth: .infinity).frame(height: 56)
+            .background(RoundedRectangle(cornerRadius: Swiss.control, style: .circular).fill(Color.accent))
+    }
+}
+
+/// The split-field app icon, clipped to the hero tile.
+private struct BrandIcon: View {
+    var side: CGFloat
+    var border: Color
+    var body: some View {
+        Image("HeroIcon")
+            .resizable()
+            .interpolation(.high)
+            .frame(width: side, height: side)
+            .clipShape(RoundedRectangle(cornerRadius: Swiss.icon, style: .circular))
+            .overlay(RoundedRectangle(cornerRadius: Swiss.icon, style: .circular).strokeBorder(border, lineWidth: Swiss.hairline))
+            .accessibilityHidden(true)
+    }
+}
+
+/// Home and welcome titles. Khmer keeps the English name as the second line.
+private struct BrandHeading: View {
+    let khmer: Bool
+    let motto: String
+    var mottoSize: CGFloat = 19
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(khmer ? "ក្ដារចុចខ្មែរឆ្លាតវៃ" : "Smart Khmer Keyboard")
+                .font(.system(size: 40, weight: .bold))
+                .lineLimit(2)
+                .minimumScaleFactor(0.6)
+            if khmer {
+                Text("Smart Khmer Keyboard")
+                    .font(.system(size: 22, weight: .semibold))
+                    .opacity(0.6)
+            }
+            Text(motto).font(.system(size: mottoSize, weight: .medium))
+        }
     }
 }
 
@@ -53,30 +117,30 @@ private struct Copy {
     let done: String
 
     static let khmer = Copy(
-        tagline: "វាយខ្មែរ ដូចពេលអ្នកឆាត។",
+        tagline: "វាយខ្មែរកាន់តែលឿន",
         setup: "ការរៀបចំ",
         featuresTitle: "មុខងារ",
         steps: [
             ("បើក Keyboards", "Settings › General › Keyboard › Keyboards"),
-            ("បន្ថែម Typer", "ចុច Add New Keyboard ហើយជ្រើស Typer (សរសេរ)"),
-            ("Allow Full Access", "ស្រេចចិត្ត៖ ចុច Typer (សរសេរ) ហើយបើកវា ដើម្បីមានការញ័រ សំឡេង និងប្រវត្តិចម្លង"),
-            ("ចាប់ផ្តើមវាយ", "ចុចជាប់គ្រាប់ចុចរូបផែនដី ហើយជ្រើស Typer (សរសេរ)"),
+            ("បន្ថែម Smart Khmer Keyboard", "ចុច Add New Keyboard ហើយជ្រើស Smart Khmer Keyboard"),
+            ("Allow Full Access", "ស្រេចចិត្ត៖ ចុច Smart Khmer Keyboard ហើយបើកវា ដើម្បីមានការញ័រ សំឡេង និងប្រវត្តិចម្លង"),
+            ("ចាប់ផ្តើមវាយ", "ចុចជាប់គ្រាប់ចុចរូបផែនដី ហើយជ្រើស Smart Khmer Keyboard"),
         ],
         clipTitle: "ប្រវត្តិចម្លង",
         clipDetail: "ចងចាំអ្វីដែលអ្នកចម្លង។ បិទវា នឹងលុបចោលទាំងអស់។",
         hapticTitle: "ញ័រពេលចុច",
         hapticLevels: ["បិទ", "ស្រាល", "មធ្យម", "ខ្លាំង"],
         aboutTitle: "ទូរស័ព្ទរបស់អ្នក ទិន្នន័យរបស់អ្នក",
-        about: "Full Access សម្រាប់តែការញ័រ សំឡេងចុច និងប្រវត្តិចម្លងប៉ុណ្ណោះ។ Typer មិនប្រើអ៊ីនធឺណិតទេ ហើយអ្វីដែលអ្នកវាយ មិនចេញពីទូរស័ព្ទរបស់អ្នកឡើយ។ ក្តារចុចនៅតែដំណើរការពេញលេញ ទោះបីអ្នកមិនបើកក៏ដោយ។",
+        about: "Full Access សម្រាប់តែការញ័រ សំឡេងចុច និងប្រវត្តិចម្លងប៉ុណ្ណោះ។ Smart Khmer Keyboard មិនប្រើអ៊ីនធឺណិតទេ ហើយអ្វីដែលអ្នកវាយ មិនចេញពីទូរស័ព្ទរបស់អ្នកឡើយ។ ក្តារចុចនៅតែដំណើរការពេញលេញ ទោះបីអ្នកមិនបើកក៏ដោយ។",
         madeBy: "បង្កើតដោយ Sokchhunly Nel · Bayon Labs",
         openSettings: "បើក Settings",
         tryTitle: "សាកវាយ",
         tryHere: "knhom tov sala rean",
         welcome: "សូមស្វាគមន៍",
         addKeyboard: "បន្ថែមក្តារចុច",
-        tryDetail: "ចុចក្នុងប្រអប់ខាងក្រោម ហើយវាយ knhom tov។ បើមិនឃើញ Typer សូមចុចជាប់គ្រាប់ចុចរូបផែនដី។",
+        tryDetail: "ចុចក្នុងប្រអប់ខាងក្រោម ហើយវាយ knhom tov។ បើមិនឃើញ Smart Khmer Keyboard សូមចុចជាប់គ្រាប់ចុចរូបផែនដី។",
         tour: [
-            ("វាយដូចពេលឆាត", "វាយ knhom tov ជាអក្សរឡាតាំង ហើយចុចពាក្យពណ៌លឿង ដើម្បីបានជា ខ្ញុំទៅ។"),
+            ("វាយដូចពេលឆាត", "វាយ knhom tov ជាអក្សរឡាតាំង ហើយចុចពាក្យដែលរំលេច ដើម្បីបានជា ខ្ញុំទៅ។"),
             ("មើលជម្រើសទាំងអស់", "ចុចលេខ ដើម្បីបើកបញ្ជី ហើយជ្រើសពាក្យដែលអ្នកចង់បាន។"),
             ("វាយអក្សរខ្មែរផ្ទាល់", "ចុច កខគ ដើម្បីបើកក្ដារចុចខ្មែរ។ ចុច abc ដើម្បីត្រឡប់វិញ។"),
             ("ប្ដូរទៅអង់គ្លេស", "ចុចគ្រាប់ ខ ដើម្បីវាយអង់គ្លេសធម្មតា។ ចុចម្ដងទៀត ដើម្បីត្រឡប់មកខ្មែរ។"),
@@ -86,30 +150,30 @@ private struct Copy {
         done: "រួចរាល់")
 
     static let english = Copy(
-        tagline: "Type Khmer the way you chat.",
+        tagline: "Type Khmer Faster",
         setup: "Setup",
         featuresTitle: "Features",
         steps: [
             ("Open Keyboards", "Settings › General › Keyboard › Keyboards"),
-            ("Add Typer", "Tap Add New Keyboard and pick Typer (សរសេរ)"),
-            ("Allow Full Access", "Optional: tap Typer (សរសេរ) and turn it on for haptics, key sounds and clipboard history"),
-            ("Start typing", "Hold the globe key and choose Typer (សរសេរ)"),
+            ("Add Smart Khmer Keyboard", "Tap Add New Keyboard and pick Smart Khmer Keyboard"),
+            ("Allow Full Access", "Optional: tap Smart Khmer Keyboard and turn it on for haptics, key sounds and clipboard history"),
+            ("Start typing", "Hold the globe key and choose Smart Khmer Keyboard"),
         ],
         clipTitle: "Clipboard history",
         clipDetail: "Keeps what you copy. Turning it off clears it.",
         hapticTitle: "Haptic feedback",
         hapticLevels: ["Off", "Light", "Medium", "Strong"],
         aboutTitle: "Your phone, your words",
-        about: "Full Access is only for haptics, key clicks and clipboard history. Typer has no internet access, and nothing you type leaves your phone. The keyboard works fully without it.",
+        about: "Full Access is only for haptics, key clicks and clipboard history. Smart Khmer Keyboard has no internet access, and nothing you type leaves your phone. The keyboard works fully without it.",
         madeBy: "Made by Sokchhunly Nel · Bayon Labs",
         openSettings: "Open Settings",
         tryTitle: "Try it",
         tryHere: "knhom tov sala rean",
         welcome: "Welcome",
         addKeyboard: "Add the keyboard",
-        tryDetail: "Tap the box below and type knhom tov. If you don't see Typer, hold the globe key.",
+        tryDetail: "Tap the box below and type knhom tov. If you don't see Smart Khmer Keyboard, hold the globe key.",
         tour: [
-            ("Type like you chat", "Type knhom tov in Latin letters, then tap the yellow word to get ខ្ញុំទៅ."),
+            ("Type like you chat", "Type knhom tov in Latin letters, then tap the highlighted word to get ខ្ញុំទៅ."),
             ("See every suggestion", "Tap the number to open the list, then pick the one you want."),
             ("Type Khmer letters directly", "Tap កខគ for the Khmer letter keyboard. Tap abc to come back."),
             ("Switch to English", "Tap the ខ key to type plain English. Tap it again to go back to Khmer."),
@@ -145,12 +209,11 @@ struct SetupView: View {
                 }
                 .padding(.horizontal, 20).padding(.top, 28).padding(.bottom, 40)
                 .background(Color.page)
-                .clipShape(UnevenRoundedRectangle(topLeadingRadius: 28, topTrailingRadius: 28))
-                .offset(y: -24)  // the sheet slides up over the yellow
+                .offset(y: -24)  // the sheet slides up over the hero
             }
         }
         .background(alignment: .top) {
-            VStack(spacing: 0) { Color.yellow; Color.page }.ignoresSafeArea()  // yellow under the top bounce
+            VStack(spacing: 0) { Color.hero; Color.page }.ignoresSafeArea()  // hero under the top bounce
         }
         .scrollDismissesKeyboard(.never)
         .contentShape(Rectangle())
@@ -170,22 +233,16 @@ struct SetupView: View {
     private func hero(_ copy: Copy) -> some View {
         VStack(alignment: .leading, spacing: 18) {
             HStack {
-                Text("ស").font(.system(size: 40)).foregroundColor(.cream)
-                    .frame(width: 64, height: 64)
-                    .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.ink))  // on yellow: ink in both modes
+                BrandIcon(side: 64, border: .heroFg)
                 Spacer()
-                LanguageSwitch(onYellow: true)
+                LanguageSwitch(onHero: true)
             }
-            VStack(alignment: .leading, spacing: 2) {
-                Text("សរសេរ").font(.system(size: 52, weight: .bold))
-                Text("Typer").font(.system(size: 22, weight: .semibold)).opacity(0.6)
-            }
-            Text(copy.tagline).font(.system(size: 19, weight: .medium))
+            BrandHeading(khmer: khmer, motto: copy.tagline)
         }
-        .foregroundColor(.ink)
+        .foregroundColor(.heroFg)
         .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 48)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.yellow)
+        .background(Color.hero)
     }
 
     /// Features and Setup, each on its own sheet: the home screen stays short.
@@ -195,7 +252,7 @@ struct SetupView: View {
             Divider().padding(.leading, 58)
             linkRow(copy.setup, icon: "keyboard") { sheet = .setup }
         }
-        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.card))
+        .swissCard()
         .sheet(item: $sheet) { which in
             Group {
                 switch which {
@@ -207,13 +264,16 @@ struct SetupView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.page)
             .overlay(alignment: .topTrailing) {
                 Button { sheet = nil } label: {
-                    Image(systemName: "xmark").font(.system(size: 14, weight: .bold)).foregroundColor(.primary)
-                        .frame(width: 32, height: 32).background(Circle().fill(Color.card))
+                    Image(systemName: "xmark").font(.system(size: 14, weight: .bold)).foregroundColor(.ink)
+                        .frame(width: 32, height: 32)
+                        .background(RoundedRectangle(cornerRadius: Swiss.control, style: .circular).fill(Color.card))
+                        .overlay(RoundedRectangle(cornerRadius: Swiss.control, style: .circular).strokeBorder(Color.sep, lineWidth: Swiss.hairline))
                 }
                 .accessibilityLabel(khmer ? "បិទ" : "Close")
                 .padding(16)
             }
             .presentationDragIndicator(.visible)
+            .presentationCornerRadius(0)
             .presentationDetents(which == .features ? [.height(610)] : [.large])  // the carousel needs about this much
         }
     }
@@ -221,8 +281,8 @@ struct SetupView: View {
     private func linkRow(_ title: String, icon: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 14) {
-                Image(systemName: icon).font(.system(size: 16, weight: .semibold)).foregroundColor(.ink)
-                    .frame(width: 30, height: 30).background(RoundedRectangle(cornerRadius: 8).fill(Color.yellow))
+                Image(systemName: icon).font(.system(size: 16, weight: .semibold)).foregroundColor(.accentFg)
+                    .frame(width: 30, height: 30).background(RoundedRectangle(cornerRadius: Swiss.control, style: .circular).fill(Color.accent))
                 Text(title).font(.system(size: 17, weight: .semibold)).foregroundColor(.primary)
                 Spacer()
                 Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold)).foregroundColor(.muted)
@@ -232,14 +292,14 @@ struct SetupView: View {
         .buttonStyle(.plain)
     }
 
-    /// Who made Typer, and how to reach them.
+    /// Who made the keyboard, and how to reach them.
     private func credit(_ copy: Copy) -> some View {
         VStack(spacing: 4) {
             Text(copy.madeBy).font(.system(size: 13)).foregroundColor(.muted)
             Link("sokchhunlynel@gmail.com", destination: URL(string: "mailto:sokchhunlynel@gmail.com")!)
-                .font(.system(size: 13, weight: .semibold)).tint(.yellow)
+                .font(.system(size: 13, weight: .semibold)).tint(.accent)
             Link("nelsokchhunly.vercel.app", destination: URL(string: "https://nelsokchhunly.vercel.app/")!)
-                .font(.system(size: 13, weight: .semibold)).tint(.yellow)
+                .font(.system(size: 13, weight: .semibold)).tint(.accent)
         }
         .frame(maxWidth: .infinity)
     }
@@ -278,20 +338,20 @@ struct SetupView: View {
                 }
             }
         }
-        .tint(.yellow).padding(14).frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.card))
+        .tint(.accent).padding(14).frame(maxWidth: .infinity, alignment: .leading)
+        .swissCard()
     }
 
     private func privacy(_ copy: Copy) -> some View {
         HStack(alignment: .top, spacing: 14) {
-            Image(systemName: "lock.fill").font(.system(size: 20)).foregroundColor(.yellow).padding(.top, 2)
+            Image(systemName: "lock.fill").font(.system(size: 20)).foregroundColor(.darkCardFg).padding(.top, 2)
             VStack(alignment: .leading, spacing: 6) {
-                Text(copy.aboutTitle).font(.system(size: 17, weight: .semibold)).foregroundColor(.yellow)
-                Text(copy.about).font(.system(size: 15)).foregroundColor(.cream.opacity(0.85)).lineSpacing(lineGap)
+                Text(copy.aboutTitle).font(.system(size: 17, weight: .semibold)).foregroundColor(.darkCardFg)
+                Text(copy.about).font(.system(size: 15)).foregroundColor(.darkCardFg).lineSpacing(lineGap)
             }
         }
         .padding(18).frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Color.darkCard))
+        .swissCard(fill: .darkCard, border: .ink, width: 1.5)
     }
 
 
@@ -303,33 +363,36 @@ struct SetupView: View {
                 .font(.system(size: 20))
                 .lineLimit(2...5)
                 .focused($typing)
-                .tint(.yellow)
+                .tint(.ink)
                 .padding(16)
-                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.card))
-                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .stroke(typing ? Color.yellow : .clear, lineWidth: 2.5))
+                .background(RoundedRectangle(cornerRadius: Swiss.card, style: .circular).fill(Color.card))
+                .overlay(RoundedRectangle(cornerRadius: Swiss.card, style: .circular)
+                    .strokeBorder(typing ? Color.ink : Color.sep, lineWidth: typing ? 2 : Swiss.hairline))
         }
     }
 }
 
 private struct LanguageSwitch: View {
     @AppStorage("khmer", store: UserDefaults(suiteName: "group.com.hok.typer")) private var khmer = true  // shared: the keyboard's tips follow it
-    /// On the yellow hero the switch is ink; on the page it is yellow-on-card so it shows in dark mode.
-    var onYellow = false
+    /// On the inverted hero the selected pill uses the hero foreground. On the page it uses accent.
+    var onHero = false
 
     var body: some View {
         HStack(spacing: 0) {
             ForEach([(true, "ខ្មែរ"), (false, "EN")], id: \.0) { isKhmer, label in
+                let selected = khmer == isKhmer
                 Text(label).font(.system(size: 15, weight: .semibold))
-                    .foregroundColor(khmer == isKhmer ? (onYellow ? .yellow : .ink) : (onYellow ? .ink : .primary))
+                    .foregroundColor(selected ? (onHero ? Color.hero : Color.accentFg) : (onHero ? Color.heroFg : Color.ink))
                     .padding(.horizontal, 14).frame(height: 34)
-                    .background(Capsule().fill(khmer == isKhmer ? (onYellow ? Color.ink : Color.yellow) : .clear))
-                    .contentShape(Capsule())
+                    .background(RoundedRectangle(cornerRadius: Swiss.thumb, style: .circular)
+                        .fill(selected ? (onHero ? Color.heroFg : Color.accent) : Color.clear))
+                    .contentShape(RoundedRectangle(cornerRadius: Swiss.thumb, style: .circular))
                     .onTapGesture { withAnimation(.snappy) { khmer = isKhmer } }
             }
         }
-        .padding(3)
-        .background(Capsule().stroke(onYellow ? Color.ink : Color.muted, lineWidth: 1.5))
+        .padding(2)
+        .background(RoundedRectangle(cornerRadius: Swiss.control, style: .circular)
+            .strokeBorder(onHero ? Color.heroFg : Color.ink, lineWidth: 1))
         .accessibilityElement(children: .combine)
         .accessibilityLabel(khmer ? "ភាសា ខ្មែរ" : "Language, English")
     }
@@ -346,10 +409,7 @@ private struct SettingsButton: View {
                 Text(label).font(.system(size: 18, weight: .bold))
                 Image(systemName: "arrow.up.right").font(.system(size: 16, weight: .bold))
             }
-            .foregroundColor(.ink)
-            .frame(maxWidth: .infinity).frame(height: 56)
-            .background(Capsule().fill(Color.yellow))
-            .overlay(Capsule().stroke(Color.ink, lineWidth: 1.5))
+            .swissButton()
         }
         .buttonStyle(.plain)
     }
@@ -391,16 +451,14 @@ private struct OnboardingView: View {
             }
             .tabViewStyle(.page(indexDisplayMode: .always))
             .onAppear {  // dots must show on both the light and the dark page
-                UIPageControl.appearance().currentPageIndicatorTintColor = UIColor(Color.yellow)
+                UIPageControl.appearance().currentPageIndicatorTintColor = UIColor(Color.accent)
                 UIPageControl.appearance().pageIndicatorTintColor = UIColor(Color.muted).withAlphaComponent(0.4)
             }
             Button {
                 if page < last { withAnimation { page += 1 } } else { done() }
             } label: {
                 Text(page < last ? copy.next : copy.start).font(.system(size: 18, weight: .bold))
-                    .foregroundColor(.ink)
-                    .frame(maxWidth: .infinity).frame(height: 56)
-                    .background(Capsule().fill(Color.yellow))
+                    .swissButton()
             }
             .buttonStyle(.plain)
             .padding(.horizontal, 20).padding(.bottom, 24)
@@ -412,21 +470,19 @@ private struct OnboardingView: View {
     private func welcome(_ copy: Copy) -> some View {
         VStack(alignment: .leading, spacing: 18) {
             Spacer()
-            Text("ស").font(.system(size: 56)).foregroundColor(.cream)
-                .frame(width: 88, height: 88)
-                .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Color.ink))
-                .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(Color.muted.opacity(0.5), lineWidth: 1))  // the ink logo, outlined off the dark page
+            BrandIcon(side: 88, border: .sep)
             Text(copy.welcome).font(.system(size: 17, weight: .semibold)).foregroundColor(.muted)
-            Text("សរសេរ").font(.system(size: 52, weight: .bold))
-            Text(copy.tagline).font(.system(size: 22, weight: .medium)).lineSpacing(lineGap)
+            BrandHeading(khmer: khmer, motto: copy.tagline, mottoSize: 22)
+                .foregroundColor(.ink)
+                .lineSpacing(lineGap)
             HStack(spacing: 8) {
                 Text("knhom tov").font(.system(size: 17, weight: .semibold, design: .monospaced))
                     .padding(.horizontal, 10).frame(height: 34)
-                    .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.primary.opacity(0.08)))
+                    .background(RoundedRectangle(cornerRadius: Swiss.control, style: .circular).fill(Color.sep))
                 Image(systemName: "arrow.right").font(.system(size: 13, weight: .bold)).foregroundColor(.muted)
-                Text("ខ្ញុំទៅ").font(.system(size: 20, weight: .bold)).foregroundColor(.ink)
+                Text("ខ្ញុំទៅ").font(.system(size: 20, weight: .bold)).foregroundColor(.accentFg)
                     .padding(.horizontal, 10).frame(height: 34)
-                    .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.yellow))
+                    .background(RoundedRectangle(cornerRadius: Swiss.control, style: .circular).fill(Color.accent))
             }
             Spacer(); Spacer()
         }
@@ -444,11 +500,11 @@ private struct OnboardingView: View {
             TextField(copy.tryHere, text: $text, axis: .vertical)
                 .font(.system(size: 20)).lineLimit(2...5)
                 .focused($typing)
-                .tint(.yellow)  // the caret: the default ink one vanishes on the dark card
+                .tint(.ink)
                 .padding(16)
-                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.card))
-                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .stroke(typing ? Color.yellow : .clear, lineWidth: 2.5))
+                .background(RoundedRectangle(cornerRadius: Swiss.card, style: .circular).fill(Color.card))
+                .overlay(RoundedRectangle(cornerRadius: Swiss.card, style: .circular)
+                    .strokeBorder(typing ? Color.ink : Color.sep, lineWidth: typing ? 2 : Swiss.hairline))
             Spacer()
         }
         .padding(.horizontal, 20).padding(.top, 16)
@@ -481,11 +537,11 @@ private struct FeaturePage: View {
                 if let typed {  // the field above the keyboard: what was typed, marked as it is while composing
                     HStack(spacing: 1) {
                         Text(typed).font(.system(size: 17)).foregroundColor(.white).underline()
-                        Rectangle().fill(Color.yellow).frame(width: 2, height: 22)
+                        Rectangle().fill(Color(red: 0xF5 / 255, green: 0xF5 / 255, blue: 0xF5 / 255)).frame(width: 2, height: 22)
                         Spacer()
                     }
                     .padding(.horizontal, 14).frame(height: 44)
-                    .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color(white: 0.24)))
+                    .background(RoundedRectangle(cornerRadius: Swiss.card, style: .circular).fill(Color(red: 0x0D / 255, green: 0x0D / 255, blue: 0x0D / 255)))
                     .padding([.horizontal, .top], 10)
                 }
                 Image(image).resizable().aspectRatio(1179.0 / 770.0, contentMode: .fit)
@@ -493,10 +549,9 @@ private struct FeaturePage: View {
                     .padding(.vertical, 6)
             }
             // the keyboard's own grey round the shot: the rounded corners cut that, never the edge keys
-            .background(Color(red: 0x33 / 255, green: 0x33 / 255, blue: 0x31 / 255))
-            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Color.muted.opacity(0.4), lineWidth: 1))
-            .shadow(color: .black.opacity(0.25), radius: 14, y: 6)
+            .background(Color(red: 0x0D / 255, green: 0x0D / 255, blue: 0x0D / 255))
+            .clipShape(RoundedRectangle(cornerRadius: Swiss.card, style: .circular))
+            .overlay(RoundedRectangle(cornerRadius: Swiss.card, style: .circular).strokeBorder(Color.sep, lineWidth: Swiss.hairline))
             .overlayPreferenceValue(ShotBounds.self) { anchor in  // after the clip, so the pulsing ring is never cut
                 GeometryReader { g in if let anchor { ringView(g[anchor]) } }
             }
@@ -513,9 +568,8 @@ private struct FeaturePage: View {
     private func ringView(_ shot: CGRect) -> some View {
         let r = CGRect(x: shot.minX + ring.minX * shot.width, y: shot.minY + ring.minY * shot.height,
                        width: ring.width * shot.width, height: ring.height * shot.height).insetBy(dx: -4, dy: -4)
-        return RoundedRectangle(cornerRadius: 10, style: .continuous)
-            .stroke(Color.yellow, lineWidth: 3)
-            .shadow(color: Color.yellow.opacity(0.8), radius: 6)
+        return RoundedRectangle(cornerRadius: 3.5, style: .circular)
+            .stroke(Color.accent, lineWidth: 2)
             .frame(width: r.width, height: r.height)
             .scaleEffect(pulse ? 1.05 : 1).opacity(pulse ? 0.65 : 1)
             .position(x: r.midX, y: r.midY)
@@ -558,15 +612,13 @@ private struct FeatureCarousel: View {
                 if page < tourShots.count - 1 { withAnimation { page += 1 } } else { close() }
             } label: {
                 Text(page < tourShots.count - 1 ? copy.next : copy.done).font(.system(size: 18, weight: .bold))
-                    .foregroundColor(.ink)
-                    .frame(maxWidth: .infinity).frame(height: 56)
-                    .background(Capsule().fill(Color.yellow))
+                    .swissButton()
             }
             .buttonStyle(.plain)
             .padding(.horizontal, 20).padding(.bottom, 12)
         }
         .onAppear {  // dots must show on both the light and the dark page
-            UIPageControl.appearance().currentPageIndicatorTintColor = UIColor(Color.yellow)
+            UIPageControl.appearance().currentPageIndicatorTintColor = UIColor(Color.accent)
             UIPageControl.appearance().pageIndicatorTintColor = UIColor(Color.muted).withAlphaComponent(0.4)
         }
     }
@@ -581,8 +633,8 @@ private struct SetupSteps: View {
             Text(copy.addKeyboard).font(.system(size: 28, weight: .bold)).padding(.bottom, 4)
             ForEach(Array(copy.steps.enumerated()), id: \.offset) { i, step in
                 HStack(alignment: .top, spacing: 14) {
-                    Text("\(i + 1)").font(.system(size: 17, weight: .bold)).foregroundColor(.ink)
-                        .frame(width: 34, height: 34).background(Circle().fill(Color.yellow))
+                    Text("\(i + 1)").font(.system(size: 17, weight: .bold)).foregroundColor(.accentFg)
+                        .frame(width: 34, height: 34).background(RoundedRectangle(cornerRadius: Swiss.control, style: .circular).fill(Color.accent))
                     VStack(alignment: .leading, spacing: 3) {
                         Text(step.title).font(.system(size: 17, weight: .semibold))
                         Text(step.detail).font(.system(size: 15)).foregroundColor(.muted).lineSpacing(lineGap)
@@ -590,7 +642,7 @@ private struct SetupSteps: View {
                     Spacer(minLength: 0)
                 }
                 .padding(14)
-                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.card))
+                .swissCard()
             }
             SettingsButton(label: copy.openSettings).padding(.top, 6)
         }
@@ -610,14 +662,15 @@ private struct StepSlider: View {
             let span = g.size.width - knob
             let x = drag ?? CGFloat(value) / CGFloat(steps - 1) * span
             ZStack(alignment: .leading) {
-                Capsule().fill(Color.muted.opacity(0.3)).frame(height: 4).padding(.horizontal, knob / 2)
-                Capsule().fill(Color.yellow).frame(width: x, height: 4).padding(.leading, knob / 2)
+                RoundedRectangle(cornerRadius: Swiss.thumb, style: .circular).fill(Color.track).frame(height: 4).padding(.horizontal, knob / 2)
+                RoundedRectangle(cornerRadius: Swiss.thumb, style: .circular).fill(Color.accent).frame(width: x, height: 4).padding(.leading, knob / 2)
                 ForEach(0..<steps, id: \.self) { i in
-                    Circle().fill(CGFloat(i) / CGFloat(steps - 1) * span <= x + 0.5 ? Color.yellow : Color.muted.opacity(0.5))
+                    Circle().fill(CGFloat(i) / CGFloat(steps - 1) * span <= x + 0.5 ? Color.accent : Color.muted)
                         .frame(width: 8, height: 8)
                         .offset(x: CGFloat(i) / CGFloat(steps - 1) * span + knob / 2 - 4)
                 }
-                Circle().fill(.white).frame(width: knob, height: knob).shadow(color: .black.opacity(0.25), radius: 3, y: 1)
+                Circle().fill(Color.ink).frame(width: knob, height: knob)
+                    .overlay(Circle().strokeBorder(Color.sep, lineWidth: Swiss.hairline))
                     .offset(x: x)
             }
             .frame(maxHeight: .infinity)

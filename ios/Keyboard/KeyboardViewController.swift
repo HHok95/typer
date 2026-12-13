@@ -237,7 +237,7 @@ final class KeyboardViewController: UIInputViewController {
                 onLetters: { [unowned self] in keyFeedback(); model.showEmoji = false; model.page = .letters; refresh() },  // refresh: back to the layout's height
                 onDelete: { [unowned self] in keyFeedback(); textDocumentProxy.deleteBackward() }))  // a grapheme, ZWJ emoji included
         hosting.view.translatesAutoresizingMaskIntoConstraints = false
-        hosting.view.backgroundColor = .clear
+        hosting.view.backgroundColor = KeyStyle.trayUI
         hosting.view.clipsToBounds = true  // nothing left drawn outside when the height shrinks (Khmer layout -> Latin)
         hosting.view.isMultipleTouchEnabled = true
         addChild(hosting)
@@ -281,7 +281,7 @@ final class KeyboardViewController: UIInputViewController {
         contentTop.isActive = true
         let strip = UIHostingController(rootView: TipStrip(model: model))
         strip.view.translatesAutoresizingMaskIntoConstraints = false
-        strip.view.backgroundColor = .clear
+        strip.view.backgroundColor = KeyStyle.trayUI
         strip.view.isUserInteractionEnabled = false  // draws only
         addChild(strip)
         view.addSubview(strip.view)
@@ -320,6 +320,11 @@ final class KeyboardViewController: UIInputViewController {
     override func viewWillLayoutSubviews() {
         super.viewWillLayoutSubviews()
         if heightConstraint != nil, heightConstraint.constant != model.height { heightConstraint.constant = model.height }
+        view.backgroundColor = KeyStyle.trayUI
+        for sub in view.subviews {
+            let name = String(describing: type(of: sub))
+            if name.contains("VisualEffect") || name.contains("Backdrop") { sub.isHidden = true }
+        }
     }
 
     override func viewWillAppear(_ animated: Bool) {

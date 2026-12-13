@@ -49,7 +49,7 @@ struct EmojiPanel: View {
             if globe { barKey { Image(systemName: "globe").font(.system(size: 18)) }.onTouchUp(onGlobe).accessibilityLabel("Next keyboard") }
             ForEach(sections.indices, id: \.self) { i in
                 Image(systemName: sections[i].symbol).font(.system(size: 16))
-                    .foregroundColor(i == current ? .primary : .secondary)
+                    .foregroundColor(i == current ? KeyStyle.letterFg : KeyStyle.sys)
                     .frame(maxWidth: .infinity, minHeight: barHeight)
                     .onTouchUp { scroller.scroll(to: i) }
                     .accessibilityLabel(sections[i].title).accessibilityAddTraits(.isButton)
@@ -63,7 +63,8 @@ struct EmojiPanel: View {
         label().foregroundColor(KeyStyle.function.foreground)
             .frame(width: KeyLayout.slotWidth, height: 36)
             .background(KeyStyle.function.background)
-            .cornerRadius(5)
+            .clipShape(RoundedRectangle(cornerRadius: KeyStyle.radius, style: .circular))
+            .overlay { KeyBorder(style: .function) }
             .accessibilityAddTraits(.isButton)
     }
 }
@@ -272,7 +273,7 @@ final class EmojiCellView: UICollectionViewCell {
         label.textAlignment = .center
         label.font = .systemFont(ofSize: Self.drawSize)
         contentView.addSubview(label)
-        contentView.layer.cornerRadius = 8
+        contentView.layer.cornerRadius = KeyStyle.radius
         isAccessibilityElement = true
         accessibilityTraits = .button
     }
@@ -287,7 +288,7 @@ final class EmojiCellView: UICollectionViewCell {
         label.center = CGPoint(x: contentView.bounds.midX, y: contentView.bounds.midY)
         label.transform = CGAffineTransform(scaleX: k, y: k)
     }
-    override var isHighlighted: Bool { didSet { contentView.backgroundColor = isHighlighted ? .tertiarySystemFill : nil } }
+    override var isHighlighted: Bool { didSet { contentView.backgroundColor = isHighlighted ? KeyStyle.pressedUI : nil } }
 }
 
 private final class EmojiHeaderView: UICollectionReusableView {
@@ -313,23 +314,24 @@ struct EmojiSearchBar: View {
 
     static func field(query: String) -> some View {
         HStack(spacing: 6) {
-            Image(systemName: "magnifyingglass").foregroundColor(.secondary)
-            Text(query.isEmpty ? "Search Emoji" : query + "|").foregroundColor(query.isEmpty ? .secondary : .primary)
+            Image(systemName: "magnifyingglass").foregroundColor(KeyStyle.sys)
+            Text(query.isEmpty ? "Search Emoji" : query + "|").foregroundColor(query.isEmpty ? KeyStyle.sys : KeyStyle.letterFg)
                 .lineLimit(1).truncationMode(.head)
             Spacer(minLength: 0)
         }
         .font(.system(size: 16))
         .padding(.horizontal, 8)
         .frame(height: fieldHeight)
-        .background(KeyStyle.function.background.opacity(0.6))
-        .cornerRadius(8)
+        .background(KeyStyle.function.background)
+        .clipShape(RoundedRectangle(cornerRadius: KeyStyle.radius, style: .circular))
+        .overlay { KeyBorder(style: .function) }
     }
 
     var body: some View {
         VStack(spacing: 4) {
             Self.field(query: query).accessibilityLabel("Search Emoji").accessibilityValue(query)
             if results.isEmpty && !query.trimmingCharacters(in: .whitespaces).isEmpty {
-                Text("No emoji").font(.system(size: 15)).foregroundColor(.secondary)
+                Text("No emoji").font(.system(size: 15)).foregroundColor(KeyStyle.sys)
                     .frame(maxWidth: .infinity, minHeight: Self.resultsHeight)
             } else {
                 ScrollView(.horizontal, showsIndicators: false) {
