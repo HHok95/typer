@@ -69,3 +69,9 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.hok.typer.keyboard
         PRODUCT_NAME: TyperKeyboard
+schemes:
+  Typer:
+    build:
+      targets:
+        Typer: all
+        TyperKeyboard: all
