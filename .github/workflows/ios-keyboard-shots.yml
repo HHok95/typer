@@ -9,8 +9,41 @@ on:
       - "ios/**"
       - ".github/workflows/ios-keyboard-shots.yml"
 
+permissions:
+  contents: read
+  actions: read
+
 jobs:
+  # ci also asks for the scarce macOS runners. Queueing at the same moment gets this job
+  # cancelled after 15 minutes with no machine. Wait until that workflow is finished.
+  hold:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Leave the macOS runners to ci
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          sha="${{ github.event.pull_request.head.sha }}"
+          for i in $(seq 1 40); do
+            if ! pending=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs?head_sha=${sha}&per_page=30" \
+                --jq '[.workflow_runs[] | select(.name=="ci" and (.status=="queued" or .status=="in_progress" or .status=="pending" or .status=="waiting" or .status=="requested"))] | length' 2>/dev/null); then
+              echo "cannot read ci status; waiting 8 minutes"
+              sleep 480
+              exit 0
+            fi
+            echo "open ci runs: ${pending} (try ${i})"
+            if [ "$pending" = "0" ] && [ "$i" -ge 3 ]; then
+              exit 0
+            fi
+            sleep 20
+          done
+          echo "ci still open; starting screenshots anyway"
+
   shots:
+    needs: hold
+    if: always() && (needs.hold.result == 'success' || needs.hold.result == 'skipped')
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
