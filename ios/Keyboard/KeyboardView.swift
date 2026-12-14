@@ -164,7 +164,7 @@ struct KeyboardView: View {
             .font(.system(size: title == "EN" ? 13 : 18, weight: .semibold))
             .foregroundColor(KeyStyle.label)
             .frame(width: 28, height: 28)
-            .background(Circle().fill(selected ? KeyStyle.functionFill : Color.clear))
+            .background(Circle().fill(selected ? KeyStyle.modeOn : Color.clear))
             .frame(width: 44, height: 44)
             .contentShape(Rectangle())
             .opacity(enabled ? 1 : 0.35)
@@ -439,20 +439,22 @@ private enum KeyCapRole {
 }
 
 enum KeyStyle {
-    /// iOS 26 system keyboard, sampled against the letter and function keys.
-    /// Light function keys are #ABB1BA. Dark letter keys are #6B6B6B and function keys #474747.
-    /// The tray is the system keyboard gray. A 1 pt lip is the key shadow. No borders.
+    /// iOS 26.5 system keyboard, from the simulator framebuffer.
+    /// In light mode every key is white, including shift, delete, 123 and return. The tray is #DFE0E6.
+    /// Dark letter keys are #6B6B6B and function keys #474747. A 1 pt lip is the key shadow. No borders.
     static let radius: CGFloat = KeyMetrics.radius
     static var hairline: CGFloat { 1 / UIScreen.main.scale }
 
-    static let tray = dynamic(light: rgb(0xD1, 0xD3, 0xD9), dark: rgb(0x2C, 0x2C, 0x2E))
-    static let trayUI = UIColor { $0.userInterfaceStyle == .dark ? rgb(0x2C, 0x2C, 0x2E) : rgb(0xD1, 0xD3, 0xD9) }
+    static let tray = dynamic(light: rgb(0xDF, 0xE0, 0xE6), dark: rgb(0x2C, 0x2C, 0x2E))
+    static let trayUI = UIColor { $0.userInterfaceStyle == .dark ? rgb(0x2C, 0x2C, 0x2E) : rgb(0xDF, 0xE0, 0xE6) }
     static let letterFill = dynamic(light: .white, dark: rgb(0x6B, 0x6B, 0x6B))
-    static let functionFill = dynamic(light: rgb(0xAB, 0xB1, 0xBA), dark: rgb(0x47, 0x47, 0x47))
+    static let functionFill = dynamic(light: .white, dark: rgb(0x47, 0x47, 0x47))
+    /// The mode chip. Light keys are white, so the chip keeps a gray of its own.
+    static let modeOn = dynamic(light: rgb(0xD1, 0xD3, 0xD9), dark: rgb(0x47, 0x47, 0x47))
     static let letterLip = dynamic(light: rgb(0x8E, 0x90, 0x96), dark: rgb(0x1C, 0x1C, 0x1E))
-    static let functionLip = dynamic(light: rgb(0x8A, 0x8E, 0x96), dark: rgb(0x1C, 0x1C, 0x1E))
-    static let pressedLetter = dynamic(light: rgb(0xD1, 0xD3, 0xD9), dark: rgb(0x8E, 0x8E, 0x93))
-    static let pressedLetterUI = UIColor { $0.userInterfaceStyle == .dark ? rgb(0x8E, 0x8E, 0x93) : rgb(0xD1, 0xD3, 0xD9) }
+    static let functionLip = dynamic(light: rgb(0x8E, 0x90, 0x96), dark: rgb(0x1C, 0x1C, 0x1E))
+    static let pressedLetter = dynamic(light: rgb(0xDF, 0xE0, 0xE6), dark: rgb(0x8E, 0x8E, 0x93))
+    static let pressedLetterUI = UIColor { $0.userInterfaceStyle == .dark ? rgb(0x8E, 0x8E, 0x93) : rgb(0xDF, 0xE0, 0xE6) }
     static let label = dynamic(light: .black, dark: .white)
     static let secondary = dynamic(light: UIColor.black.withAlphaComponent(0.45), dark: UIColor.white.withAlphaComponent(0.55))
     static let divider = dynamic(light: UIColor.black.withAlphaComponent(0.18), dark: UIColor.white.withAlphaComponent(0.2))
