@@ -19,11 +19,23 @@ final class SystemKeyboardShotTests: XCTestCase {
                 add(missing)
                 XCTFail("system keyboard did not appear")
             }
-            attach(keyboard, "system-\(name)-rest")
+            attach(keyboard, "system-\(name)-element-rest")
+            attachScreen("system-\(name)-rest")
             field.typeText("kda")
-            attach(keyboard, "system-\(name)-kda")
+            let typed = field.value as? String ?? ""
+            XCTAssertTrue(typed.contains("kda"), "field value was \(typed)")
+            attach(keyboard, "system-\(name)-element-kda")
+            attachScreen("system-\(name)-kda")
             app.terminate()
         }
+    }
+
+    /// The keyboard element's own screenshot is a flat stand-in. The screen framebuffer is the stock keyboard.
+    private func attachScreen(_ name: String) {
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
     }
 
     private func findField(_ app: XCUIApplication) -> XCUIElement {

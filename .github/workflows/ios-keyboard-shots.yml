@@ -26,7 +26,7 @@ jobs:
         run: |
           set -euo pipefail
           sha="${{ github.event.pull_request.head.sha }}"
-          for i in $(seq 1 40); do
+          for i in $(seq 1 70); do
             if ! pending=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs?head_sha=${sha}&per_page=30" \
                 --jq '[.workflow_runs[] | select(.name=="ci" and (.status=="queued" or .status=="in_progress" or .status=="pending" or .status=="waiting" or .status=="requested"))] | length' 2>/dev/null); then
               echo "cannot read ci status; waiting 8 minutes"

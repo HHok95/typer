@@ -50,6 +50,7 @@ final class KeyboardShotTests: XCTestCase {
         model.canToggle = typed.isEmpty
         model.canSwitch = typed.isEmpty
         model.hint = typed.isEmpty ? BarHint.text(khmer: false) : nil
+        model.shift = typed.isEmpty ? .once : .off  // an empty sentence field is shifted, like the system keyboard
         model.returnLabel = "return"
         model.returnEnabled = true
         let root = KeyboardView(
