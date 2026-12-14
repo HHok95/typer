@@ -88,6 +88,10 @@ jobs:
   macos-check: # PRs / main only; on v* tags the release job builds macOS (universal pkg + zip)
     needs: test
     if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+    # One macOS runner is picked up. A second job left in the queue is cancelled at 15 minutes.
+    concurrency:
+      group: macos-${{ github.repository }}
+      cancel-in-progress: false
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -119,6 +123,9 @@ jobs:
   ios-check: # macOS runners are scarce, so this only runs when iOS, engine or data change
     needs: ios-changes
     if: ${{ needs.ios-changes.outputs.ios == 'true' }}
+    concurrency: # same group as macos-check, so the two builds take the runner in turn
+      group: macos-${{ github.repository }}
+      cancel-in-progress: false
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -217,6 +224,9 @@ jobs:
   release:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: [test, windows-check, linux-check, android-check]
+    concurrency: # same group as the other macOS jobs
+      group: macos-${{ github.repository }}
+      cancel-in-progress: false
     runs-on: macos-latest
     permissions:
       contents: write
