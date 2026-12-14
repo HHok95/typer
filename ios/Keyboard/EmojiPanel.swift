@@ -28,7 +28,7 @@ struct EmojiPanel: View {
     var body: some View {
         GeometryReader { geo in
             // 8 columns across; 4 rows, or 5 when each row stays at least 42 pt
-            let area = geo.size.height - KeyLayout.barTop - EmojiSearchBar.fieldHeight - 6 - barHeight - 10 - titleHeight
+            let area = geo.size.height - 8 - EmojiSearchBar.fieldHeight - 6 - barHeight - 10 - titleHeight
             let rows = area / 5 >= 42 ? 5 : 4
             let cell = CGSize(width: (geo.size.width - 2 * KeyLayout.margin) / 8, height: area / CGFloat(rows))
             VStack(spacing: 6) {
@@ -39,7 +39,7 @@ struct EmojiPanel: View {
                     .frame(height: area + titleHeight)
                 bottomBar.padding(.horizontal, KeyLayout.margin)
             }
-            .padding(.top, KeyLayout.barTop)
+            .padding(.top, 8)
         }
     }
 
@@ -61,10 +61,9 @@ struct EmojiPanel: View {
 
     private func barKey<L: View>(@ViewBuilder _ label: () -> L) -> some View {
         label().foregroundColor(KeyStyle.function.foreground)
-            .frame(width: KeyLayout.slotWidth, height: 36)
+            .frame(width: 52, height: 36)
             .background(KeyStyle.function.background)
-            .clipShape(RoundedRectangle(cornerRadius: KeyStyle.radius, style: .circular))
-            .overlay { KeyBorder(style: .function) }
+            .clipShape(RoundedRectangle(cornerRadius: KeyStyle.radius, style: .continuous))
             .accessibilityAddTraits(.isButton)
     }
 }
@@ -323,8 +322,7 @@ struct EmojiSearchBar: View {
         .padding(.horizontal, 8)
         .frame(height: fieldHeight)
         .background(KeyStyle.function.background)
-        .clipShape(RoundedRectangle(cornerRadius: KeyStyle.radius, style: .circular))
-        .overlay { KeyBorder(style: .function) }
+        .clipShape(RoundedRectangle(cornerRadius: KeyStyle.radius, style: .continuous))
     }
 
     var body: some View {

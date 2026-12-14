@@ -12,9 +12,11 @@
 
 **Marked text**: The Phrase shown underlined in the text field while composing, before a Pick.
 
-**Khmer mode / English mode**: On the Sing layout, whether the Keyboard turns Sing into Khmer (ខ) or types Latin as is (EN). Password, email and number fields are always English mode on the Sing layout and cannot switch to the Khmer layout. URL and search fields have no special rule: they behave like any text field.
+**Khmer mode / English mode**: On the Sing layout, whether the Keyboard turns Sing into Khmer or types Latin as is. The suggestion bar's EN button switches them. Password, email and number fields are always English mode on the Sing layout and cannot switch to the Khmer layout. URL and search fields have no special rule: they behave like any text field.
 
-**Sing layout**: Latin letter keys. The user types Sing (Khmer mode) or plain Latin (English mode).
+**Suggestion bar**: The row above the keys, in the place and height of the system predictive bar. It shows Khmer candidates for a Sing phrase. EN and ក sit at its leading edge: EN switches mode, ក switches between the Sing layout and the Khmer layout.
+
+**Sing layout**: Latin letter keys. The user types Sing (Khmer mode) or plain Latin (English mode). The ក button in the suggestion bar leaves this layout for the Khmer layout.
 _Avoid_: Latin page, QWERTY page
 
 **Khmer layout**: Khmer letter keys in the standard Khmer arrangement. Each key types its character straight into the text field: no Phrase, no Suggestions, no Learning. Used to type or fix Khmer directly. Modes do not apply.

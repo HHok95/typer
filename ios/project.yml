@@ -69,11 +69,51 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.hok.khmerswift.keyboard
         PRODUCT_NAME: KhmerSwiftKeyboard
+  # Screenshot tests. Not in the scheme's build action, so `xcodebuild build` (ios-check) does not build them.
+  KhmerSwiftShots:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: Shots
+      - path: Keyboard
+        excludes:
+          - Info.plist
+          - KhmerSwiftKeyboard.entitlements
+      - path: TyperCore/Sources/TyperCore
+      - path: ../build/ios/data
+        type: folder
+        buildPhase: resources
+    dependencies:
+      - target: KhmerSwift
+      - framework: ../build/ios/Typer.xcframework
+        embed: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.hok.khmerswift.shots
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/KhmerSwift.app/KhmerSwift"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+  KhmerSwiftSystemShots:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: SystemShots
+    dependencies:
+      - target: KhmerSwift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.hok.khmerswift.systemshots
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: KhmerSwift
 schemes:
   KhmerSwift:
     build:
       targets:
         KhmerSwift: all
+    test:
+      targets:
+        - KhmerSwiftShots
+        - KhmerSwiftSystemShots
     run:
       config: Debug
     archive:

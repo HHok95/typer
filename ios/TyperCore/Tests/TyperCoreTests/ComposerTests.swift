@@ -107,6 +107,19 @@ final class LayoutTests: XCTestCase {
 
     override func tearDown() { try? FileManager.default.removeItem(at: userDir) }
 
+    func testDeleteWordDropsTheLastWordOfThePhrase() {
+        XCTAssertTrue(composer.key("k"))
+        XCTAssertTrue(composer.key("d"))
+        XCTAssertTrue(composer.key("a"))
+        XCTAssertTrue(composer.key(" "))
+        XCTAssertTrue(composer.key("t"))
+        XCTAssertTrue(composer.deleteWord())
+        XCTAssertEqual(composer.typed, "kda ")
+        XCTAssertTrue(composer.deleteWord())
+        XCTAssertEqual(composer.typed, "")
+        XCTAssertFalse(composer.deleteWord())
+    }
+
     func testSwitchesWhenIdleNotWhileAPhraseIsOpen() {
         XCTAssertEqual(composer.layout, .sing)
         XCTAssertTrue(composer.key("k"))
