@@ -405,40 +405,45 @@ struct SetupView: View {
     }
 
     private func tryIt(_ copy: Copy) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            sectionTitle(copy.tryTitle)
-            ZStack(alignment: .topLeading) {
-                if text.isEmpty {
-                    Text(copy.tryHere)
+        section(copy.tryTitle) {
+            VStack(alignment: .leading, spacing: 8) {
+                ZStack(alignment: .topLeading) {
+                    if text.isEmpty {
+                        Text(copy.tryHere)
+                            .font(.system(size: 20))
+                            .foregroundColor(Home.secondary)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                    }
+                    TextField("", text: $text, axis: .vertical)
                         .font(.system(size: 20))
-                        .foregroundColor(Home.secondary)
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
+                        .foregroundColor(Home.ink)
+                        .lineLimit(2...5)
+                        .focused($typing)
+                        .tint(Home.ink)
+                        .accessibilityLabel(copy.tryHere)
                 }
-                TextField("", text: $text, axis: .vertical)
-                    .font(.system(size: 20))
-                    .foregroundColor(Home.ink)
-                    .lineLimit(2...5)
-                    .focused($typing)
-                    .tint(Home.ink)
-                    .accessibilityLabel(copy.tryHere)
+                .padding(16)
+                .frame(maxWidth: .infinity, minHeight: 56, alignment: .topLeading)
+                .homeCard()
+                Text(copy.tryHint)
+                    .font(.system(size: 13))
+                    .foregroundColor(Home.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 16)
             }
-            .padding(16)
-            .frame(maxWidth: .infinity, minHeight: 56, alignment: .topLeading)
-            .homeCard()
-            Text(copy.tryHint)
-                .font(.system(size: 13))
-                .foregroundColor(Home.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 16)
         }
     }
 
+    /// One group per card, as an inset list section is. The header names the container. Each row stays focusable.
     private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             sectionTitle(title)
+                .accessibilityAddTraits(.isHeader)
             content()
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(title)
     }
 
     private func sectionTitle(_ title: String) -> some View {
