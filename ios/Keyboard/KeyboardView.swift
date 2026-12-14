@@ -209,8 +209,7 @@ struct KeyboardView: View {
         case .globe:
             return Look(image: "globe", font: symbolFont)
         case .space:
-            let name = model.layout == .khmer ? "ខ្មែរ" : model.mode == "EN" ? "English" : "Khmer"
-            return Look(text: name, role: .letter, font: functionFont, secondary: true)
+            return Look(role: .letter)
         case .returnKey where model.emojiSearching:
             return Look(text: "done", font: functionFont)
         case .returnKey where !model.returnProminent:
@@ -264,7 +263,7 @@ struct KeyboardView: View {
         case .emoji: return "emoji"
         case .backspace: return "delete"
         case .globe: return "Next keyboard"
-        case .space: return "space"
+        case .space: return model.tipKhmer ? "ដកឃ្លា" : "space"
         case .returnKey: return model.returnLabel
         case .dismiss: return "Hide keyboard"
         }
