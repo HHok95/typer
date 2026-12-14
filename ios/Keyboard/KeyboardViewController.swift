@@ -634,7 +634,7 @@ final class KeyboardViewController: UIInputViewController {
 
     private func refresh(afterKey: Bool = false) {
         let english = composer.layout == .sing && composer.mode == "EN"
-        let automatic = textDocumentProxy.enablesReturnKeyAutomatically
+        let automatic = textDocumentProxy.enablesReturnKeyAutomatically ?? false
         let before = (english || automatic) ? textDocumentProxy.documentContextBeforeInput : nil
         let after = automatic ? textDocumentProxy.documentContextAfterInput : nil
         model.englishWords = english && wordsAllowed ? Self.englishWords(before: before, lexicon: lexicon.map(\.documentText)) : []
