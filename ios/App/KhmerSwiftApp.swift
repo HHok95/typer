@@ -7,20 +7,15 @@ struct KhmerSwiftApp: App {
     }
 }
 
-/// Swiss Press palette. Light and dark are inverted on the hero and flat everywhere else.
+/// Swiss Press palette for onboarding and the feature and setup sheets.
 private extension Color {
-    static let hero = dynamic(light: (0x0A, 0x0A, 0x0A), dark: (0xF5, 0xF5, 0xF5))
-    static let heroFg = dynamic(light: (0xF7, 0xF7, 0xF7), dark: (0x0D, 0x0D, 0x0D))
     static let page = dynamic(light: (0xF7, 0xF7, 0xF7), dark: (0x0D, 0x0D, 0x0D))
     static let card = dynamic(light: (0xFF, 0xFF, 0xFF), dark: (0x0D, 0x0D, 0x0D))
-    static let darkCard = dynamic(light: (0xFF, 0xFF, 0xFF), dark: (0x0D, 0x0D, 0x0D))
-    static let darkCardFg = dynamic(light: (0x0A, 0x0A, 0x0A), dark: (0xF5, 0xF5, 0xF5))
     static let ink = dynamic(light: (0x0A, 0x0A, 0x0A), dark: (0xF5, 0xF5, 0xF5))
     static let muted = dynamic(light: (0x5C, 0x5C, 0x5C), dark: (0xA3, 0xA3, 0xA3))
     static let accent = dynamic(light: (0x0A, 0x0A, 0x0A), dark: (0xF5, 0xF5, 0xF5))
     static let accentFg = dynamic(light: (0xF7, 0xF7, 0xF7), dark: (0x0D, 0x0D, 0x0D))
     static let sep = dynamic(light: (0xD4, 0xD4, 0xD4), dark: (0x2E, 0x2E, 0x2E))
-    static let track = dynamic(light: (0xD4, 0xD4, 0xD4), dark: (0x2E, 0x2E, 0x2E))
 
     static func dynamic(light: (Int, Int, Int), dark: (Int, Int, Int)) -> Color {
         func ui(_ c: (Int, Int, Int)) -> UIColor {
@@ -39,6 +34,35 @@ private enum Swiss {
     static var hairline: CGFloat { 1 / UIScreen.main.scale }
 }
 
+/// Home screen colors. Page, card and icon square are the system grouped backgrounds:
+/// #F2F2F7 / #000, #FFFFFF / #1C1C1E and #F2F2F7 / #2C2C2E.
+private enum Home {
+    static let page = Color(uiColor: .systemGroupedBackground)
+    static let card = Color(uiColor: .secondarySystemGroupedBackground)
+    static let iconSquare = Color(uiColor: .tertiarySystemGroupedBackground)
+    static let ink = Color(uiColor: .label)
+    static let secondary = adaptive(light: 0x6C6C70, dark: 0x8E8E93)
+    static let tagline = adaptive(light: 0x000000, dark: 0xEBEBF0)
+    static let chevron = adaptive(light: 0x636366, dark: 0x636366)
+    static let segmentTrack = adaptive(light: 0xFFFFFF, dark: 0x1C1C1E)
+    static let segmentOn = adaptive(light: 0xFFFFFF, dark: 0x3A3A3C)
+    static let toggleOff = adaptive(light: 0xE9E9EB, dark: 0x3A3A3C)
+    static let sliderTrack = adaptive(light: 0xE5E5EA, dark: 0x3A3A3C)
+    static let tickOff = adaptive(light: 0xC7C7CC, dark: 0x8E8E93)
+    static let radius: CGFloat = 12
+    static var hairline: CGFloat { 1 / UIScreen.main.scale }
+
+    /// System secondary label is about 3.4:1 on white, under WCAG AA. These are the comp's
+    /// secondary colors: 4.7:1 on the light page and 5.2:1 on the dark card.
+    private static func adaptive(light: UInt32, dark: UInt32) -> Color {
+        func ui(_ hex: UInt32) -> UIColor {
+            UIColor(red: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255,
+                    blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
+        }
+        return Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? ui(dark) : ui(light) })
+    }
+}
+
 private extension View {
     func swissCard(fill: Color = .card, border: Color = .sep, width: CGFloat? = nil) -> some View {
         let line = width ?? Swiss.hairline
@@ -53,7 +77,7 @@ private extension View {
     }
 }
 
-/// The KhmerSwift Slipstream icon, clipped to the hero tile.
+/// The KhmerSwift Slipstream icon. Onboarding uses the tile that matches the page.
 private struct BrandIcon: View {
     var side: CGFloat
     var border: Color
@@ -100,6 +124,10 @@ private struct Copy {
     let openSettings: String
     let tryTitle: String
     let tryHere: String
+    let tryHint: String
+    let keyboard: String
+    let preferences: String
+    let privacy: String
     let welcome: String
     let addKeyboard: String
     let tryDetail: String
@@ -128,6 +156,10 @@ private struct Copy {
         openSettings: "បើក Settings",
         tryTitle: "សាកវាយ",
         tryHere: "knhom tov sala rean",
+        tryHint: "វាយខ្មែរឡាតាំង ហើយចុចជម្រើស។",
+        keyboard: "ក្តារចុច",
+        preferences: "ចំណូលចិត្ត",
+        privacy: "ឯកជនភាព",
         welcome: "សូមស្វាគមន៍",
         addKeyboard: "បន្ថែមក្តារចុច",
         tryDetail: "ចុចក្នុងប្រអប់ខាងក្រោម ហើយវាយ knhom tov។ បើមិនឃើញ KhmerSwift សូមចុចជាប់គ្រាប់ចុចរូបផែនដី។",
@@ -142,7 +174,7 @@ private struct Copy {
         done: "រួចរាល់")
 
     static let english = Copy(
-        tagline: "Type Khmer Faster",
+        tagline: "Type Khmer faster",
         setup: "Setup",
         featuresTitle: "Features",
         steps: [
@@ -160,6 +192,10 @@ private struct Copy {
         openSettings: "Open Settings",
         tryTitle: "Try it",
         tryHere: "knhom tov sala rean",
+        tryHint: "Type romanized Khmer, then tap the suggestion.",
+        keyboard: "Keyboard",
+        preferences: "Preferences",
+        privacy: "Privacy",
         welcome: "Welcome",
         addKeyboard: "Add the keyboard",
         tryDetail: "Tap the box below and type knhom tov. If you don't see KhmerSwift, hold the globe key.",
@@ -188,61 +224,69 @@ struct SetupView: View {
     var body: some View {
         let copy = khmer ? Copy.khmer : Copy.english
         ScrollViewReader { scroller in
-        ScrollView {
-            VStack(spacing: 0) {
-                hero(copy)
-                VStack(alignment: .leading, spacing: 28) {
-                    links(copy)
-                    settings(copy)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 24) {
+                    header(copy)
+                    keyboard(copy)
+                    preferences(copy)
                     privacy(copy)
-                    tryIt(copy).padding(.bottom, 24).id("try")  // the gap stays above the keyboard
+                    tryIt(copy).id("try")  // the gap stays above the keyboard
                 }
-                .padding(.horizontal, 20).padding(.top, 28).padding(.bottom, 40)
-                .background(Color.page)
-                .offset(y: -24)  // the sheet slides up over the hero
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 16)
+                .padding(.top, 12)
+                .padding(.bottom, 16)  // the helper clears the home indicator
             }
-        }
-        .background(alignment: .top) {
-            VStack(spacing: 0) { Color.hero; Color.page }.ignoresSafeArea()  // hero under the top bounce
-        }
-        .scrollDismissesKeyboard(.never)
-        .contentShape(Rectangle())
-        .onTapGesture { typing = false }  // tap outside the field closes the keyboard
-        .onChange(of: typing) { _, on in
-            guard on else { return }
-            // wait for the keyboard to take its space, then lift the field above it
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
-                withAnimation { scroller.scrollTo("try", anchor: .bottom) }
+            .background(Home.page.ignoresSafeArea())
+            .scrollDismissesKeyboard(.never)
+            .contentShape(Rectangle())
+            .onTapGesture { typing = false }  // tap outside the field closes the keyboard
+            .onChange(of: typing) { _, on in
+                guard on else { return }
+                // wait for the keyboard to take its space, then lift the field above it
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                    withAnimation { scroller.scrollTo("try", anchor: .bottom) }
+                }
             }
-        }
-        .safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: 0).background(.ultraThinMaterial) }
-        .tint(.ink)
         }
     }
 
-    private func hero(_ copy: Copy) -> some View {
-        VStack(alignment: .leading, spacing: 18) {
-            HStack {
-                BrandIcon(side: 64, border: .heroFg)
-                Spacer()
-                LanguageSwitch(onHero: true)
+    private func header(_ copy: Copy) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .center, spacing: 12) {
+                HomeIcon()
+                Spacer(minLength: 12)
+                HomeLanguageSwitch()
             }
-            BrandHeading(motto: copy.tagline)
+            .frame(minHeight: 72)
+            Text("KhmerSwift")
+                .font(.system(size: 48, weight: .heavy))
+                .tracking(-1.6)
+                .foregroundColor(Home.ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.top, 16)
+            Text(copy.tagline)
+                .font(.system(size: 22, weight: .medium))
+                .tracking(-0.3)
+                .foregroundColor(Home.tagline)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.top, 4)
         }
-        .foregroundColor(.heroFg)
-        .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 48)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.hero)
     }
 
     /// Features and Setup, each on its own sheet: the home screen stays short.
-    private func links(_ copy: Copy) -> some View {
-        VStack(spacing: 0) {
-            linkRow(copy.featuresTitle, icon: "sparkles") { sheet = .features }
-            Divider().padding(.leading, 58)
-            linkRow(copy.setup, icon: "keyboard") { sheet = .setup }
+    private func keyboard(_ copy: Copy) -> some View {
+        section(copy.keyboard) {
+            VStack(spacing: 0) {
+                linkRow(copy.featuresTitle, icon: "sparkles") { sheet = .features }
+                hairline(inset: 64)  // 16pt row padding + 36pt icon + 12pt gap
+                linkRow(copy.setup, icon: "keyboard") { sheet = .setup }
+            }
+            .homeCard()
         }
-        .swissCard()
         .sheet(item: $sheet) { which in
             Group {
                 switch which {
@@ -270,107 +314,262 @@ struct SetupView: View {
 
     private func linkRow(_ title: String, icon: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack(spacing: 14) {
-                Image(systemName: icon).font(.system(size: 16, weight: .semibold)).foregroundColor(.accentFg)
-                    .frame(width: 30, height: 30).background(RoundedRectangle(cornerRadius: Swiss.control, style: .circular).fill(Color.accent))
-                Text(title).font(.system(size: 17, weight: .semibold)).foregroundColor(.primary)
-                Spacer()
-                Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold)).foregroundColor(.muted)
+            HStack(spacing: 12) {
+                Image(systemName: icon)
+                    .font(.system(size: 22, weight: .regular))
+                    .foregroundColor(Home.ink)
+                    .frame(width: 36, height: 36)
+                    .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Home.iconSquare))
+                    .accessibilityHidden(true)
+                Text(title).font(.system(size: 17)).foregroundColor(Home.ink)
+                Spacer(minLength: 8)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundColor(Home.chevron)
+                    .accessibilityHidden(true)
             }
-            .padding(.horizontal, 14).frame(height: 56).contentShape(Rectangle())
+            .padding(.horizontal, 16)
+            .frame(minHeight: 60)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
 
     /// Clipboard history and haptics, one card.
-    private func settings(_ copy: Copy) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Toggle(isOn: $clipOn) {
+    private func preferences(_ copy: Copy) -> some View {
+        section(copy.preferences) {
+            VStack(spacing: 0) {
+                Toggle(isOn: $clipOn) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(copy.clipTitle).font(.system(size: 17)).foregroundColor(Home.ink)
+                        Text(copy.clipDetail).font(.system(size: 13)).foregroundColor(Home.secondary)
+                    }
+                }
+                .toggleStyle(InkToggleStyle())
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+                hairline(inset: 16)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(copy.clipTitle).font(.system(size: 16, weight: .semibold))
-                    Text(copy.clipDetail).font(.system(size: 14)).foregroundColor(.muted)
+                    HStack {
+                        Text(copy.hapticTitle).font(.system(size: 17)).foregroundColor(Home.ink)
+                        Spacer()
+                        Text(copy.hapticLevels[haptic]).font(.system(size: 17)).foregroundColor(Home.secondary)
+                    }
+                    HStack(spacing: 12) {
+                        Image(systemName: "iphone.slash")
+                            .font(.system(size: 20))
+                            .foregroundColor(Home.secondary)
+                            .frame(width: 24, height: 24)
+                        StepSlider(value: $haptic, steps: copy.hapticLevels.count)
+                        Image(systemName: "iphone.radiowaves.left.and.right")
+                            .font(.system(size: 20))
+                            .foregroundColor(Home.secondary)
+                            .frame(width: 24, height: 24)
+                    }
+                    .accessibilityElement()
+                    .accessibilityLabel(copy.hapticTitle)
+                    .accessibilityAdjustableAction { dir in
+                        haptic = dir == .increment ? min(haptic + 1, 3) : max(haptic - 1, 0)
+                    }
+                    .accessibilityValue(copy.hapticLevels[haptic])
+                    .onChange(of: haptic) { _, level in  // feel the level picked, as the keyboard will play it
+                        guard level > 0 else { return }
+                        UIImpactFeedbackGenerator(style: .light).impactOccurred(intensity: [0, 0.3, 0.5, 0.9][level])
+                    }
                 }
+                .padding(.horizontal, 16)
+                .padding(.top, 12)
+                .padding(.bottom, 8)
             }
-            Divider()
-            VStack(alignment: .leading, spacing: 4) {
-                HStack {
-                    Text(copy.hapticTitle).font(.system(size: 16, weight: .semibold))
-                    Spacer()
-                    Text(copy.hapticLevels[haptic]).font(.system(size: 15)).foregroundColor(.muted)
-                }
-                HStack(spacing: 12) {
-                    Image(systemName: "iphone.slash").foregroundColor(.muted)
-                    StepSlider(value: $haptic, steps: copy.hapticLevels.count)
-                    Image(systemName: "iphone.radiowaves.left.and.right").foregroundColor(.muted)
-                }
-                .padding(.top, 6)
-                .accessibilityElement()
-                .accessibilityLabel(copy.hapticTitle)
-                .accessibilityAdjustableAction { dir in
-                    haptic = dir == .increment ? min(haptic + 1, 3) : max(haptic - 1, 0)
-                }
-                .accessibilityValue(copy.hapticLevels[haptic])
-                .onChange(of: haptic) { _, level in  // feel the level picked, as the keyboard will play it
-                    guard level > 0 else { return }
-                    UIImpactFeedbackGenerator(style: .light).impactOccurred(intensity: [0, 0.3, 0.5, 0.9][level])
-                }
-            }
+            .homeCard()
         }
-        .tint(.accent).padding(14).frame(maxWidth: .infinity, alignment: .leading)
-        .swissCard()
     }
 
     private func privacy(_ copy: Copy) -> some View {
-        HStack(alignment: .top, spacing: 14) {
-            Image(systemName: "lock.fill").font(.system(size: 20)).foregroundColor(.darkCardFg).padding(.top, 2)
-            VStack(alignment: .leading, spacing: 6) {
-                Text(copy.aboutTitle).font(.system(size: 17, weight: .semibold)).foregroundColor(.darkCardFg)
-                Text(copy.about).font(.system(size: 15)).foregroundColor(.darkCardFg).lineSpacing(lineGap)
+        section(copy.privacy) {
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: "lock.fill")
+                    .font(.system(size: 20))
+                    .foregroundColor(Home.ink)
+                    .frame(width: 24, height: 24)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(copy.aboutTitle).font(.system(size: 17, weight: .semibold)).foregroundColor(Home.ink)
+                    Text(copy.about).font(.system(size: 15)).foregroundColor(Home.secondary).lineSpacing(lineGap)
+                }
             }
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .homeCard()
         }
-        .padding(18).frame(maxWidth: .infinity, alignment: .leading)
-        .swissCard(fill: .darkCard, border: .ink, width: 1.5)
     }
 
-
     private func tryIt(_ copy: Copy) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(copy.tryTitle.uppercased()).font(.system(size: 13, weight: .semibold)).tracking(1.2)
-                .foregroundColor(.muted)
-            TextField(copy.tryHere, text: $text, axis: .vertical)
-                .font(.system(size: 20))
-                .lineLimit(2...5)
-                .focused($typing)
-                .tint(.ink)
+        section(copy.tryTitle) {
+            VStack(alignment: .leading, spacing: 8) {
+                ZStack(alignment: .topLeading) {
+                    if text.isEmpty {
+                        Text(copy.tryHere)
+                            .font(.system(size: 20))
+                            .foregroundColor(Home.secondary)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                    }
+                    TextField("", text: $text, axis: .vertical)
+                        .font(.system(size: 20))
+                        .foregroundColor(Home.ink)
+                        .lineLimit(2...5)
+                        .focused($typing)
+                        .tint(Home.ink)
+                        .accessibilityLabel(copy.tryHere)
+                }
                 .padding(16)
-                .background(RoundedRectangle(cornerRadius: Swiss.card, style: .circular).fill(Color.card))
-                .overlay(RoundedRectangle(cornerRadius: Swiss.card, style: .circular)
-                    .strokeBorder(typing ? Color.ink : Color.sep, lineWidth: typing ? 2 : Swiss.hairline))
+                .frame(maxWidth: .infinity, minHeight: 56, alignment: .topLeading)
+                .homeCard()
+                Text(copy.tryHint)
+                    .font(.system(size: 13))
+                    .foregroundColor(Home.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 16)
+            }
         }
+    }
+
+    /// One group per card, as an inset list section is. The header names the container. Each row stays focusable.
+    private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            sectionTitle(title)
+                .accessibilityAddTraits(.isHeader)
+            content()
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(title)
+    }
+
+    private func sectionTitle(_ title: String) -> some View {
+        Text(title)
+            .font(.system(size: 13))
+            .foregroundColor(Home.secondary)
+            .textCase(nil)
+            .padding(.horizontal, 16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func hairline(inset: CGFloat) -> some View {
+        Rectangle()
+            .fill(Color(uiColor: .separator))
+            .frame(height: Home.hairline)
+            .padding(.leading, inset)
     }
 }
 
+private extension View {
+    func homeCard() -> some View {
+        background(RoundedRectangle(cornerRadius: Home.radius, style: .continuous).fill(Home.card))
+    }
+}
+
+/// Light Slipstream tile on the dark page, dark tile on the light page. These imagesets have
+/// no appearance variant, so the header does not follow HeroIcon's page-matched pair.
+private struct HomeIcon: View {
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        Image(scheme == .dark ? "SlipstreamLight" : "SlipstreamDark")
+            .resizable()
+            .interpolation(.high)
+            .frame(width: 72, height: 72)
+            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .accessibilityHidden(true)
+    }
+}
+
+/// ខ្មែរ / EN. A 44pt capsule segmented control. The same AppStorage key as the keyboard's tips.
+private struct HomeLanguageSwitch: View {
+    @AppStorage("khmer", store: UserDefaults(suiteName: "group.com.hok.khmerswift")) private var khmer = true
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        HStack(spacing: 0) {
+            segment("ខ្មែរ", on: khmer, khmerLabel: true) { khmer = true }
+            segment("EN", on: !khmer, khmerLabel: false) { khmer = false }
+        }
+        .padding(3)
+        .frame(height: 44)
+        .fixedSize(horizontal: true, vertical: false)
+        .background(Capsule().fill(Home.segmentTrack))
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(khmer ? "ភាសា ខ្មែរ" : "Language, English")
+    }
+
+    private func segment(_ label: String, on: Bool, khmerLabel: Bool, select: @escaping () -> Void) -> some View {
+        let dark = scheme == .dark
+        return Text(label)
+            .font(.system(size: 16, weight: khmerLabel ? .medium : .semibold))
+            .foregroundColor(on || !dark ? Home.ink : Home.secondary)
+            .lineLimit(1)
+            .padding(.bottom, khmerLabel ? 2 : 0)
+            .padding(.horizontal, 14)
+            .frame(minWidth: 60, maxHeight: .infinity)
+            .background {
+                if on {
+                    Capsule()
+                        .fill(Home.segmentOn)
+                        .shadow(color: dark ? .clear : .black.opacity(0.12), radius: 4, y: 3)
+                        .shadow(color: dark ? .clear : .black.opacity(0.04), radius: 0.5, y: 1)
+                }
+            }
+            .contentShape(Capsule())
+            .onTapGesture { withAnimation(.snappy) { select() } }
+    }
+}
+
+/// On state is a white track with a black knob in dark mode, and a black track with a white knob in light mode.
+private struct InkToggleStyle: ToggleStyle {
+    @Environment(\.colorScheme) private var scheme
+
+    func makeBody(configuration: Configuration) -> some View {
+        let dark = scheme == .dark
+        let on = configuration.isOn
+        HStack(spacing: 16) {
+            configuration.label
+            Spacer(minLength: 16)
+            Capsule()
+                .fill(on ? (dark ? Color.white : Color.black) : Home.toggleOff)
+                .frame(width: 51, height: 31)
+                .overlay(alignment: on ? .trailing : .leading) {
+                    Circle()
+                        .fill(on && dark ? Color.black : Color.white)
+                        .frame(width: 27, height: 27)
+                        .padding(2)
+                }
+                .animation(.easeInOut(duration: 0.2), value: on)
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { configuration.isOn.toggle() }
+    }
+}
+
+/// Onboarding's language switch. The home screen has its own 44pt control.
 private struct LanguageSwitch: View {
     @AppStorage("khmer", store: UserDefaults(suiteName: "group.com.hok.khmerswift")) private var khmer = true  // shared: the keyboard's tips follow it
-    /// On the inverted hero the selected pill uses the hero foreground. On the page it uses accent.
-    var onHero = false
 
     var body: some View {
         HStack(spacing: 0) {
             ForEach([(true, "ខ្មែរ"), (false, "EN")], id: \.0) { isKhmer, label in
                 let selected = khmer == isKhmer
                 Text(label).font(.system(size: 15, weight: .semibold))
-                    .foregroundColor(selected ? (onHero ? Color.hero : Color.accentFg) : (onHero ? Color.heroFg : Color.ink))
+                    .foregroundColor(selected ? Color.accentFg : Color.ink)
                     .padding(.horizontal, 14).frame(height: 34)
                     .background(RoundedRectangle(cornerRadius: Swiss.thumb, style: .circular)
-                        .fill(selected ? (onHero ? Color.heroFg : Color.accent) : Color.clear))
+                        .fill(selected ? Color.accent : Color.clear))
                     .contentShape(RoundedRectangle(cornerRadius: Swiss.thumb, style: .circular))
                     .onTapGesture { withAnimation(.snappy) { khmer = isKhmer } }
             }
         }
         .padding(2)
         .background(RoundedRectangle(cornerRadius: Swiss.control, style: .circular)
-            .strokeBorder(onHero ? Color.heroFg : Color.ink, lineWidth: 1))
+            .strokeBorder(Color.ink, lineWidth: 1))
         .accessibilityElement(children: .combine)
         .accessibilityLabel(khmer ? "ភាសា ខ្មែរ" : "Language, English")
     }
@@ -636,19 +835,24 @@ private struct StepSlider: View {
 
     var body: some View {
         GeometryReader { g in
-            let knob: CGFloat = 26
+            let knob: CGFloat = 28
+            let tick: CGFloat = 6
             let span = g.size.width - knob
             let x = drag ?? CGFloat(value) / CGFloat(steps - 1) * span
             ZStack(alignment: .leading) {
-                RoundedRectangle(cornerRadius: Swiss.thumb, style: .circular).fill(Color.track).frame(height: 4).padding(.horizontal, knob / 2)
-                RoundedRectangle(cornerRadius: Swiss.thumb, style: .circular).fill(Color.accent).frame(width: x, height: 4).padding(.leading, knob / 2)
-                ForEach(0..<steps, id: \.self) { i in
-                    Circle().fill(CGFloat(i) / CGFloat(steps - 1) * span <= x + 0.5 ? Color.accent : Color.muted)
-                        .frame(width: 8, height: 8)
-                        .offset(x: CGFloat(i) / CGFloat(steps - 1) * span + knob / 2 - 4)
+                RoundedRectangle(cornerRadius: 2, style: .circular).fill(Home.sliderTrack).frame(height: 4).padding(.horizontal, knob / 2)
+                if x > 0 {
+                    RoundedRectangle(cornerRadius: 2, style: .circular).fill(Home.ink).frame(width: x, height: 4).padding(.leading, knob / 2)
                 }
-                Circle().fill(Color.ink).frame(width: knob, height: knob)
-                    .overlay(Circle().strokeBorder(Color.sep, lineWidth: Swiss.hairline))
+                ForEach(0..<steps, id: \.self) { i in
+                    Circle().fill(CGFloat(i) / CGFloat(steps - 1) * span <= x + 0.5 ? Home.ink : Home.tickOff)
+                        .frame(width: tick, height: tick)
+                        .offset(x: CGFloat(i) / CGFloat(steps - 1) * span + knob / 2 - tick / 2)
+                }
+                Circle().fill(Home.ink)
+                    .frame(width: knob, height: knob)
+                    .shadow(color: .black.opacity(0.5), radius: 1.5, y: 1)
+                    .overlay(Circle().strokeBorder(Color.black.opacity(0.2), lineWidth: 0.5))
                     .offset(x: x)
             }
             .frame(maxHeight: .infinity)
@@ -662,6 +866,6 @@ private struct StepSlider: View {
                 }
                 .onEnded { _ in withAnimation(.spring(response: 0.25, dampingFraction: 0.8)) { drag = nil } })
         }
-        .frame(height: 30)
+        .frame(height: 44)
     }
 }
