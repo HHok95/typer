@@ -61,7 +61,14 @@ final class KeyLayoutTests: XCTestCase {
             XCTAssertFalse(actions.contains(.dismiss))
             XCTAssertTrue(actions.contains(.space))
             XCTAssertTrue(actions.contains(.returnKey))
-            XCTAssertFalse(ks.contains { if case .char(let s) = $0.action { KeyLayout.khmerPunctuation.contains(s) } else { false } })
+            // The old punctuation row sat above the letter keys. The Khmer layout may still type those marks as letters.
+            XCTAssertFalse(ks.contains {
+                guard case .char(let s) = $0.action else { return false }
+                return KeyLayout.khmerPunctuation.contains(s) && $0.rect.minY < KeyLayout.rowsTop
+            })
+            if !khmer {
+                XCTAssertFalse(ks.contains { if case .char(let s) = $0.action { KeyLayout.khmerPunctuation.contains(s) } else { false } })
+            }
         }
     }
 

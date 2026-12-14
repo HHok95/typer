@@ -516,11 +516,14 @@ public struct LongPressPanel: Equatable {
         self.options = options
         let cw = r.width + 8
         let step = r.midX < width / 2 ? cw : -cw
-        let y = max(0, r.minY - Self.cellHeight - 4)
+        // The top row starts under a 46 pt bar. A 48 pt cell would cover that key, so the cell shrinks to fit.
+        let gap: CGFloat = 4
+        let h = min(Self.cellHeight, max(r.minY - gap, 1))
+        let y = max(0, r.minY - gap - h)
         let xs = options.indices.map { r.midX - cw / 2 + CGFloat($0) * step }
         let lo = xs.min()!, hi = xs.max()! + cw, m = KeyLayout.margin
         let dx = lo < m ? m - lo : hi > width - m ? width - m - hi : 0
-        cells = xs.map { CGRect(x: $0 + dx, y: y, width: cw, height: Self.cellHeight) }
+        cells = xs.map { CGRect(x: $0 + dx, y: y, width: cw, height: h) }
     }
 
     /// The option under a finger at `x`; past either end, the end cell.
