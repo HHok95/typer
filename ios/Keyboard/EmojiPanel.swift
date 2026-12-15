@@ -26,22 +26,29 @@ struct EmojiPanel: View {
 
     private let barHeight: CGFloat = 40
     private let titleHeight = EmojiGridLayout.headerHeight
+    /// Space under the search field, before the section title.
+    static let belowSearch: CGFloat = 12
 
     var body: some View {
         GeometryReader { geo in
             // 8 columns across; 4 rows, or 5 when each row stays at least 42 pt
-            let area = geo.size.height - 8 - EmojiSearchBar.fieldHeight - 6 - barHeight - 10 - titleHeight
+            let chrome = 8 + EmojiSearchBar.fieldHeight + Self.belowSearch + titleHeight + 8 + barHeight + 8
+            let area = geo.size.height - chrome
             let rows = area / 5 >= 42 ? 5 : 4
             let cell = CGSize(width: (geo.size.width - 2 * KeyLayout.margin) / 8, height: area / CGFloat(rows))
-            VStack(spacing: 6) {
+            VStack(spacing: 0) {
                 EmojiSearchBar.field(query: "").onTouchUp(onSearch).accessibilityLabel("Search Emoji").accessibilityAddTraits(.isButton)
                     .padding(.horizontal, KeyLayout.margin)
+                    .padding(.top, 8)
                 EmojiGrid(sections: sections, rows: rows, cell: cell, tones: tones, display: display, onPick: onPick,
                           onSection: { current = $0 }, onHold: onHold, scroller: scroller)
                     .frame(height: area + titleHeight)
-                bottomBar.padding(.horizontal, KeyLayout.margin)
+                    .padding(.top, Self.belowSearch)
+                bottomBar
+                    .padding(.top, 8)
+                    .padding(.horizontal, KeyLayout.margin)
+                    .padding(.bottom, 8)
             }
-            .padding(.top, 8)
         }
     }
 
@@ -74,7 +81,8 @@ struct EmojiPanel: View {
 /// header that is at least as wide as its title (a short Recents section grows to fit it). Every frame is computed
 /// once in prepare(); attributes are made on demand.
 final class EmojiGridLayout: UICollectionViewLayout {
-    static let headerHeight: CGFloat = 20
+    /// Tall enough for a 13 pt title with padding, so the top of the glyphs is not clipped.
+    static let headerHeight: CGFloat = 28
     static let gap: CGFloat = 12
     var rows = 4
     var cell = CGSize(width: 48, height: 34)
@@ -89,7 +97,7 @@ final class EmojiGridLayout: UICollectionViewLayout {
         guard let cv = collectionView else { return }
         starts = []; items = []; headers = []
         var x: CGFloat = 0
-        let font = UIFont.systemFont(ofSize: 12, weight: .semibold)
+        let font = UIFont.systemFont(ofSize: EmojiHeaderView.fontSize, weight: .semibold)
         for s in 0..<cv.numberOfSections {
             let n = cv.numberOfItems(inSection: s)
             let titleWidth = ceil((titles[s] as NSString).size(withAttributes: [.font: font]).width) + 2
@@ -165,8 +173,13 @@ struct EmojiGrid: UIViewRepresentable {
         cv.backgroundColor = .clear
         cv.showsHorizontalScrollIndicator = false
         cv.alwaysBounceVertical = false
-        cv.contentInset = UIEdgeInsets(top: 0, left: KeyLayout.margin, bottom: 0, right: KeyLayout.margin)
-        cv.contentOffset.x = -KeyLayout.margin
+        cv.clipsToBounds = true
+        // A keyboard's safe area would otherwise scroll the section title under the top edge.
+        cv.contentInsetAdjustmentBehavior = .never
+        if #available(iOS 26, *) { cv.topEdgeEffect.isHidden = true }
+        let inset = UIEdgeInsets(top: 0, left: KeyLayout.margin, bottom: 0, right: KeyLayout.margin)
+        cv.contentInset = inset
+        cv.contentOffset = CGPoint(x: -inset.left, y: -inset.top)
         cv.register(EmojiCellView.self, forCellWithReuseIdentifier: "e")
         cv.register(EmojiHeaderView.self, forSupplementaryViewOfKind: UICollectionView.elementKindSectionHeader, withReuseIdentifier: "h")
         cv.dataSource = c; cv.delegate = c
@@ -292,17 +305,21 @@ final class EmojiCellView: UICollectionViewCell {
     override var isHighlighted: Bool { didSet { contentView.backgroundColor = isHighlighted ? KeyStyle.pressedUI : nil } }
 }
 
-private final class EmojiHeaderView: UICollectionReusableView {
+final class EmojiHeaderView: UICollectionReusableView {
+    static let fontSize: CGFloat = 13
     let label = UILabel()
     override init(frame: CGRect) {
         super.init(frame: frame)
-        label.font = .systemFont(ofSize: 12, weight: .semibold)
+        clipsToBounds = false
+        label.font = .systemFont(ofSize: Self.fontSize, weight: .semibold)
         label.textColor = .secondaryLabel
-        label.frame = bounds
-        label.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         addSubview(label)
     }
     required init?(coder: NSCoder) { fatalError() }
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        label.frame = bounds.insetBy(dx: 0, dy: 4)
+    }
 }
 
 /// The search field, and in search mode the row of results under it.
