@@ -208,7 +208,7 @@ struct KeyboardView: View {
         case .shift:
             let on = model.shift != .off
             return Look(image: model.shift == .lock ? "capslock.fill" : on ? "shift.fill" : "shift",
-                        role: on ? .shiftOn : .function, font: symbolFont)
+                        role: on ? .letter : .function, font: symbolFont)
         case .symbols:
             return Look(text: model.page == .numbers ? "#+=" : "123", font: functionFont)
         case .page:
@@ -280,15 +280,13 @@ struct KeyboardView: View {
         }
     }
 
-    /// A faint 1 pt shadow under the cap. The system keys have no hard lip, so the fill is not padded.
+    /// The system framebuffer goes from the key fill straight to the tray, with no lip and no darker band.
     @ViewBuilder private func keyCap(role: KeyCapRole, radius: CGFloat) -> some View {
         RoundedRectangle(cornerRadius: radius, style: .continuous)
             .fill(role.fill)
-            .shadow(color: Color.black.opacity(role.resting ? 0.12 : 0), radius: 0, x: 0, y: role.resting ? 1 : 0)
     }
 
     private func ink(_ look: Look) -> Color {
-        if look.role == .shiftOn { return .black }
         if look.role == .prominent { return .white }
         return look.secondary ? KeyStyle.secondary : KeyStyle.label
     }
@@ -400,18 +398,16 @@ struct KeyboardView: View {
     }
 }
 
-private enum KeyRole { case letter, function, prominent, shiftOn }
+private enum KeyRole { case letter, function, prominent }
 
 private enum KeyCapRole {
-    case letter, function, prominent, shiftOn
-    case pressedLetter, pressedFunction, pressedProminent, pressedShiftOn
+    case letter, function, prominent, pressedLetter, pressedFunction, pressedProminent
 
     init(_ role: KeyRole) {
         switch role {
         case .letter: self = .letter
         case .function: self = .function
         case .prominent: self = .prominent
-        case .shiftOn: self = .shiftOn
         }
     }
 
@@ -420,46 +416,34 @@ private enum KeyCapRole {
         case .letter: return .pressedLetter
         case .function: return .pressedFunction
         case .prominent: return .pressedProminent
-        case .shiftOn: return .pressedShiftOn
         }
     }
 
     var fill: Color {
         switch self {
-        case .letter, .pressedFunction: return KeyStyle.letterFill
-        case .function, .pressedLetter: return KeyStyle.functionFill
+        case .letter: return KeyStyle.letterFill
+        case .function: return KeyStyle.functionFill
         case .prominent: return KeyStyle.returnBlue
         case .pressedProminent: return KeyStyle.returnPressed
-        case .shiftOn: return KeyStyle.shiftOnFill
-        case .pressedShiftOn: return KeyStyle.shiftOnPressed
-        }
-    }
-
-    var resting: Bool {
-        switch self {
-        case .pressedLetter, .pressedFunction, .pressedProminent, .pressedShiftOn: return false
-        default: return true
+        case .pressedLetter, .pressedFunction: return KeyStyle.pressedLetter
         }
     }
 }
 
 enum KeyStyle {
-    /// iOS 26.5 system keyboard. Light keys are white on a #DFE0E6 tray, from the simulator framebuffer.
-    /// Dark uses the system colours that match that keyboard: tertiary background for the tray,
-    /// systemGray3 for function keys, systemGray for a pressed letter. Letter keys stay #6B6B6B,
-    /// which sits between systemGray and systemGray2 and matches neither. An engaged shift key is white
-    /// in both appearances, with a black glyph. Each cap has a faint 1 pt shadow and no hard lip.
+    /// iOS 26.5 system keyboard, from the simulator framebuffer.
+    /// Light keys are white on #DFE0E6, and the fill meets the tray with no lip and no shadow.
+    /// Dark keys, including the engaged shift key, are #3D3D3D on a #171717 tray. The glyph stays light.
+    /// systemGray4 (#3A3A3C) is the nearest system gray and is a few points off, so the key fill stays measured.
     static let radius: CGFloat = KeyMetrics.radius
     static var hairline: CGFloat { 1 / UIScreen.main.scale }
 
-    static let tray = dynamic(light: rgb(0xDF, 0xE0, 0xE6), dark: .tertiarySystemBackground)
-    static let trayUI = UIColor { $0.userInterfaceStyle == .dark ? .tertiarySystemBackground : rgb(0xDF, 0xE0, 0xE6) }
-    static let letterFill = dynamic(light: .white, dark: rgb(0x6B, 0x6B, 0x6B))
-    static let functionFill = dynamic(light: .white, dark: .systemGray3)
-    static let shiftOnFill = Color.white
-    static let shiftOnPressed = Color(rgb(0xE5, 0xE5, 0xEA))
-    static let pressedLetter = dynamic(light: rgb(0xDF, 0xE0, 0xE6), dark: .systemGray)
-    static let pressedLetterUI = UIColor { $0.userInterfaceStyle == .dark ? .systemGray : rgb(0xDF, 0xE0, 0xE6) }
+    static let tray = dynamic(light: rgb(0xDF, 0xE0, 0xE6), dark: rgb(0x17, 0x17, 0x17))
+    static let trayUI = UIColor { $0.userInterfaceStyle == .dark ? rgb(0x17, 0x17, 0x17) : rgb(0xDF, 0xE0, 0xE6) }
+    static let letterFill = dynamic(light: .white, dark: rgb(0x3D, 0x3D, 0x3D))
+    static let functionFill = dynamic(light: .white, dark: rgb(0x3D, 0x3D, 0x3D))
+    static let pressedLetter = dynamic(light: rgb(0xDF, 0xE0, 0xE6), dark: .systemGray2)
+    static let pressedLetterUI = UIColor { $0.userInterfaceStyle == .dark ? .systemGray2 : rgb(0xDF, 0xE0, 0xE6) }
     static let label = Color(UIColor.label)
     static let secondary = Color(UIColor.secondaryLabel)
     static let divider = Color(UIColor.separator)
