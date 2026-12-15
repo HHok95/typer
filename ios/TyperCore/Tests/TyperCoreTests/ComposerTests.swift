@@ -3,30 +3,44 @@ import XCTest
 
 @testable import TyperCore
 
-/// A text field: `before` + `after` with the caret between; the last `marked` characters of `before` are marked.
+/// A text field: `before` + `after` with the caret between. Marked text is the last `marked`
+/// characters of `before` plus the first `markedAfter` characters of `after`.
 final class FakeProxy: TextProxy {
     var before = ""
     var after = ""
     var marked = 0
+    var markedAfter = 0
     var contextHasMarked = true  // whether the host counts marked text as before the caret
     var scalarDelete = false  // hosts whose deleteBackward removes one scalar, not a cluster
     var contextNil = false  // hosts that never report context
     var doc: String { before + after }
-    var markedText: String { String(before.suffix(marked)) }
+    var markedText: String { String(before.suffix(marked)) + String(after.prefix(markedAfter)) }
 
     var documentContextBeforeInput: String? {
         contextNil ? nil : contextHasMarked ? before : String(before.dropLast(marked))
     }
-    func setMarkedText(_ text: String) {
-        before.removeLast(marked)
-        before += text
-        marked = text.count
+    func setMarkedText(_ text: String, selectedRange: NSRange) {
+        before.removeLast(min(marked, before.count))
+        after.removeFirst(min(markedAfter, after.count))
+        let ns = text as NSString
+        let loc = min(max(selectedRange.location, 0), ns.length)
+        let head = ns.substring(to: loc)
+        let tail = ns.substring(from: loc)
+        before += head
+        after = tail + after
+        marked = head.count
+        markedAfter = tail.count
     }
-    func unmarkText() { marked = 0 }
+    func unmarkText() {
+        marked = 0
+        markedAfter = 0
+    }
     func insertText(_ text: String) {
-        before.removeLast(marked)  // like UIKit: inserting replaces the marked text
+        before.removeLast(min(marked, before.count))  // like UIKit: inserting replaces the marked text
+        after.removeFirst(min(markedAfter, after.count))
         before += text
         marked = 0
+        markedAfter = 0
     }
     func deleteBackward() {
         guard !before.isEmpty else { return }
@@ -40,6 +54,7 @@ final class FakeProxy: TextProxy {
     /// The user taps `n` characters to the left; the host keeps the marked text as plain text.
     func moveCaretLeft(_ n: Int) {
         marked = 0
+        markedAfter = 0
         after = String(before.suffix(n)) + after
         before.removeLast(n)
     }
@@ -395,5 +410,119 @@ private final class FixtureRun {
             default: XCTFail("\(w): unknown expectation \(key)")
             }
         }
+    }
+}
+
+/// Suggestions echo the phrase, so a caret edit is visible without the engine data.
+private final class EchoSuggester: Suggester {
+    func suggest(_ input: String, _ k: Int) -> [String] { [input] }
+    func pick(_ input: String, _ index: Int) {}
+}
+
+/// The space-bar trackpad while a phrase is open.
+final class CompositionCaretTests: XCTestCase {
+    let proxy = FakeProxy()
+    var composer: Composer!
+
+    override func setUp() {
+        composer = Composer(engine: EchoSuggester(), proxy: proxy, scheduler: .immediate)
+        if composer.mode == "EN" { _ = composer.toggleMode() }
+    }
+
+    private func type(_ s: String) {
+        for c in s { XCTAssertTrue(composer.key(String(c))) }
+    }
+
+    func testCaretMovesInsideThePhraseAndBackspaceDeletesThere() {
+        type("knhom")
+        XCTAssertEqual(composer.caret, 5)
+        XCTAssertEqual(composer.suggestions, ["knhom"])
+        XCTAssertEqual(composer.trackpad(dx: -2, lines: 0), .inside)
+        XCTAssertEqual(composer.caret, 3)
+        XCTAssertEqual(composer.typed, "knhom")
+        XCTAssertEqual(proxy.markedText, "knhom")
+        XCTAssertEqual(proxy.marked, 3)
+        XCTAssertEqual(proxy.markedAfter, 2)
+        XCTAssertFalse(composer.textChanged())
+        XCTAssertEqual(composer.trackpad(dx: -3, lines: 0), .inside)
+        XCTAssertEqual(composer.caret, 0)
+        XCTAssertTrue(composer.backspace())
+        XCTAssertEqual(composer.typed, "knhom")
+        XCTAssertEqual(composer.trackpad(dx: 2, lines: 0), .inside)
+        XCTAssertTrue(composer.backspace())
+        XCTAssertEqual(composer.typed, "knom")
+        XCTAssertEqual(composer.caret, 1)
+        XCTAssertEqual(composer.suggestions, ["knom"])
+        XCTAssertEqual(proxy.markedText, "knom")
+        XCTAssertEqual(proxy.marked, 1)
+        XCTAssertEqual(proxy.markedAfter, 3)
+    }
+
+    func testSlidingPastEitherEdgeCommitsThePhraseAsTyped() {
+        type("knhom")
+        proxy.after = "!"
+        XCTAssertEqual(composer.trackpad(dx: 2, lines: 0), .committed(overflow: 2))
+        XCTAssertFalse(composer.isComposing)
+        XCTAssertEqual(proxy.marked, 0)
+        XCTAssertEqual(proxy.before, "knhom")
+        XCTAssertEqual(proxy.after, "!")
+
+        type("ab")
+        XCTAssertEqual(composer.trackpad(dx: -5, lines: 0), .committed(overflow: -3))
+        XCTAssertFalse(composer.isComposing)
+        XCTAssertEqual(proxy.doc, "knhomab!")
+        XCTAssertEqual(proxy.before, "knhom")
+        XCTAssertTrue(proxy.after.hasPrefix("ab"))
+    }
+
+    func testALineMoveCommitsAtTheCaretColumn() {
+        type("knhom")
+        XCTAssertEqual(composer.trackpad(dx: -1, lines: -1), .committed(overflow: 0))
+        XCTAssertFalse(composer.isComposing)
+        XCTAssertEqual(proxy.before, "knho")
+        XCTAssertEqual(proxy.after, "m")
+        XCTAssertEqual(proxy.marked, 0)
+    }
+
+    func testAPrefixOfThePhraseDoesNotEndIt() {
+        type("knhom")
+        XCTAssertEqual(composer.trackpad(dx: -2, lines: 0), .inside)
+        proxy.contextHasMarked = false
+        XCTAssertFalse(composer.textChanged())
+        XCTAssertEqual(composer.typed, "knhom")
+        proxy.contextHasMarked = true
+        XCTAssertFalse(composer.textChanged())
+        proxy.before = "zzz"
+        proxy.marked = 0
+        XCTAssertTrue(composer.textChanged())
+        XCTAssertFalse(composer.isComposing)
+    }
+
+    func testSpaceTapStillAppendsAndDeleteWordUsesTheCaret() {
+        type("kda")
+        XCTAssertTrue(composer.key(" "))
+        XCTAssertEqual(composer.typed, "kda ")
+        XCTAssertTrue(composer.isComposing)
+        XCTAssertTrue(composer.key(" "))
+        XCTAssertEqual(composer.typed, "kda ")
+        type("t")
+        XCTAssertEqual(composer.trackpad(dx: -1, lines: 0), .inside)
+        XCTAssertEqual(composer.caret, 4)
+        XCTAssertTrue(composer.deleteWord())
+        XCTAssertEqual(composer.typed, "t")
+        XCTAssertEqual(composer.caret, 0)
+        XCTAssertEqual(composer.suggestions, ["t"])
+    }
+
+    func testHostWithoutMarkedTextCommitsWhenTheTrackpadStarts() {
+        let plain = FakeProxy()
+        let c = Composer(engine: EchoSuggester(), proxy: plain, usesMarkedText: false, scheduler: .immediate)
+        if c.mode == "EN" { _ = c.toggleMode() }
+        XCTAssertTrue(c.key("k"))
+        XCTAssertTrue(c.key("n"))
+        XCTAssertEqual(c.trackpad(dx: -1, lines: 0), .committed(overflow: -1))
+        XCTAssertFalse(c.isComposing)
+        XCTAssertEqual(plain.doc, "kn")
+        XCTAssertEqual(plain.before, "kn")
     }
 }

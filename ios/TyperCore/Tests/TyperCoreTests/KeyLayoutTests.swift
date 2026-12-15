@@ -84,24 +84,36 @@ final class KeyLayoutTests: XCTestCase {
         XCTAssertGreaterThan(ks.map(\.rect.maxY).max()!, KeyLayout.height)
     }
 
-    func testBottomRowDropsTheEmojiKeyWhenThereIsNoGlobe() {
+    func testBottomRowKeepsASmallEmojiKeyBeside123() {
         for khmer in [false, true] {
             for globe in [false, true] {
                 let ks = KeyLayout.keys(width: 375, page: .letters, upper: false, globe: globe, khmer: khmer)
                 let row = ks.filter { $0.rect.minY == ks.map(\.rect.minY).max()! }.sorted { $0.rect.minX < $1.rect.minX }
                 XCTAssertEqual(row.first?.action, .page)
-                let expected: [KeyAction] = globe ? [.page, .globe, .emoji, .space, .returnKey] : [.page, .space, .returnKey]
+                let expected: [KeyAction] = globe ? [.page, .globe, .emoji, .space, .returnKey] : [.page, .emoji, .space, .returnKey]
                 XCTAssertEqual(row.map(\.action), expected)
                 for (a, b) in zip(row, row.dropFirst()) { XCTAssertLessThan(a.rect.maxX, b.rect.minX) }
                 XCTAssertGreaterThanOrEqual(row.first { $0.action == .space }!.rect.width, 100)
             }
         }
+        // 123 and emoji share the left block, so they match each other and are narrower than return.
         let wide = KeyLayout.keys(width: 390, page: .letters, upper: false, globe: false)
         let page = wide.filter { $0.action == .page }.max { $0.rect.minY < $1.rect.minY }!
-        XCTAssertEqual(page.rect.width, 89.75, accuracy: 0.15)
-        XCTAssertFalse(wide.contains { $0.action == .emoji })
+        let emoji = wide.filter { $0.action == .emoji }.max { $0.rect.minY < $1.rect.minY }!
+        let ret = wide.filter { $0.action == .returnKey }.max { $0.rect.minY < $1.rect.minY }!
+        XCTAssertEqual(page.rect.width, emoji.rect.width, accuracy: 0.15)
+        XCTAssertEqual(page.rect.width, 41.875, accuracy: 0.15)
+        XCTAssertEqual(ret.rect.width, 89.75, accuracy: 0.15)
+        XCTAssertLessThan(emoji.rect.width, ret.rect.width)
+        XCTAssertLessThan(page.rect.maxX, emoji.rect.minX)
+        let proMax = KeyLayout.keys(width: 440, page: .letters, upper: false, globe: false, metrics: .phoneLarge)
+        let pageMax = proMax.filter { $0.action == .page }.max { $0.rect.minY < $1.rect.minY }!
+        let emojiMax = proMax.filter { $0.action == .emoji }.max { $0.rect.minY < $1.rect.minY }!
+        let retMax = proMax.filter { $0.action == .returnKey }.max { $0.rect.minY < $1.rect.minY }!
+        XCTAssertEqual(pageMax.rect.width, emojiMax.rect.width, accuracy: 0.15)
+        XCTAssertLessThan(emojiMax.rect.width, retMax.rect.width)
         let land = KeyLayout.keys(width: 844, page: .letters, upper: false, globe: false, metrics: .phoneLandscape)
-        XCTAssertFalse(land.contains { $0.action == .emoji })
+        XCTAssertTrue(land.contains { $0.action == .emoji })
         XCTAssertFalse(land.contains { $0.action == .globe })
         let withGlobe = KeyLayout.keys(width: 844, page: .letters, upper: false, globe: true, metrics: .phoneLandscape)
         XCTAssertTrue(withGlobe.contains { $0.action == .globe })
