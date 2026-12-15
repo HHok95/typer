@@ -50,6 +50,8 @@ final class KeyboardShotTests: XCTestCase {
         attach(before, "khmerswift-before-flip")
         made.window.overrideUserInterfaceStyle = .dark
         made.host.overrideUserInterfaceStyle = .dark
+        made.host.view.backgroundColor = KeyStyle.trayUI
+        made.host.view.setNeedsLayout()
         made.window.layoutIfNeeded()
         RunLoop.current.run(until: Date().addingTimeInterval(0.05))
         let after = snapshot(made.window)
@@ -114,11 +116,17 @@ final class KeyboardShotTests: XCTestCase {
         window.overrideUserInterfaceStyle = style
         window.backgroundColor = KeyStyle.trayUI
         window.rootViewController = host
+        if window.windowScene == nil {
+            let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            window.windowScene = scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
+        }
         window.makeKeyAndVisible()
         host.overrideUserInterfaceStyle = style
         host.view.frame = window.bounds
-        host.view.backgroundColor = .clear
-        host.view.isOpaque = false
+        // On iOS 26 the keyboard view is clear so the system tray shows through.
+        // This test window has no system tray. Paint the hosting view with the tray color.
+        host.view.backgroundColor = KeyStyle.trayUI
+        host.view.isOpaque = true
         host.view.setNeedsLayout()
         window.layoutIfNeeded()
         RunLoop.current.run(until: Date().addingTimeInterval(0.05))
@@ -126,11 +134,16 @@ final class KeyboardShotTests: XCTestCase {
     }
 
     private func snapshot(_ window: UIWindow) -> UIImage {
+        let view = window.rootViewController?.view ?? window
         let format = UIGraphicsImageRendererFormat()
         format.scale = 3
         format.opaque = true
-        return UIGraphicsImageRenderer(size: window.bounds.size, format: format).image { _ in
-            window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+        let bounds = CGRect(origin: .zero, size: window.bounds.size)
+        return UIGraphicsImageRenderer(size: bounds.size, format: format).image { ctx in
+            CATransaction.flush()
+            if !view.drawHierarchy(in: bounds, afterScreenUpdates: true) {
+                view.layer.render(in: ctx.cgContext)
+            }
         }
     }
 
@@ -138,13 +151,14 @@ final class KeyboardShotTests: XCTestCase {
         guard let cg = image.cgImage else { return (0, 0, 0) }
         let x = min(max(Int(point.x * image.scale), 0), cg.width - 1)
         let y = min(max(Int(point.y * image.scale), 0), cg.height - 1)
+        guard let one = cg.cropping(to: CGRect(x: x, y: y, width: 1, height: 1)) else { return (0, 0, 0) }
         var data = [UInt8](repeating: 0, count: 4)
         let space = CGColorSpaceCreateDeviceRGB()
         guard let ctx = CGContext(
             data: &data, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: space,
             bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
         else { return (0, 0, 0) }
-        ctx.draw(cg, in: CGRect(x: -x, y: -y, width: cg.width, height: cg.height))
+        ctx.draw(one, in: CGRect(x: 0, y: 0, width: 1, height: 1))
         return (CGFloat(data[0]), CGFloat(data[1]), CGFloat(data[2]))
     }
 }
