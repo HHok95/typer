@@ -299,14 +299,13 @@ final class KeyboardViewController: UIInputViewController {
         paintBackground()
     }
 
-    /// Follows the screen, unless the field asked for a light or dark keyboard.
-    /// The hosting controller gets a concrete style so SwiftUI redraws without a reload.
+    /// Follows this view's trait, unless the field asked for a light or dark keyboard.
+    /// The screen trait stays light in the extension, so reading it left the keys white after a system flip.
+    /// The hosting controller gets that concrete style so SwiftUI redraws without a reload.
     private func pushAppearance() {
         guard view.window != nil, let hosting else { return }
-        let screen = view.window?.windowScene?.screen.traitCollection.userInterfaceStyle
-            ?? UIScreen.main.traitCollection.userInterfaceStyle
         let keyboard = textDocumentProxy.keyboardAppearance ?? .default
-        let style = KeyboardChrome.resolve(keyboard: keyboard, screen: screen)
+        let style = KeyboardChrome.resolve(keyboard: keyboard, trait: traitCollection.userInterfaceStyle)
         let forced = keyboard == .dark || keyboard == .light
         let parent: UIUserInterfaceStyle = forced ? style : .unspecified
         if overrideUserInterfaceStyle != parent { overrideUserInterfaceStyle = parent }
@@ -423,7 +422,7 @@ final class KeyboardViewController: UIInputViewController {
         }
     }
 
-    /// Follows the field's keyboardAppearance. `.default` tracks the screen, including a live change.
+    /// Follows the field's keyboardAppearance. `.default` tracks this view's trait, including a live change.
     private func applyAppearance() { pushAppearance() }
 
     private func updateMetrics() {

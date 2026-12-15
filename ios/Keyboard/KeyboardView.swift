@@ -474,13 +474,13 @@ struct KeyPalette {
     }
 }
 
-/// The field's keyboardAppearance wins. `.default` follows the screen, including a change while the keyboard is open.
+/// The field's keyboardAppearance wins. `.default` follows the view's trait, including a change while the keyboard is open.
 enum KeyboardChrome {
-    static func resolve(keyboard: UIKeyboardAppearance, screen: UIUserInterfaceStyle) -> UIUserInterfaceStyle {
+    static func resolve(keyboard: UIKeyboardAppearance, trait: UIUserInterfaceStyle) -> UIUserInterfaceStyle {
         switch keyboard {
         case .dark: return .dark
         case .light: return .light
-        default: return screen == .dark ? .dark : .light
+        default: return trait
         }
     }
 }
