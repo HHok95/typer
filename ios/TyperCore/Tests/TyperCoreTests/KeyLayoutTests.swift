@@ -75,7 +75,7 @@ final class KeyLayoutTests: XCTestCase {
     func testKhmerLayoutHasFourRowsOfTwelveNoModeKeyAndFitsItsHeight() {
         let ks = KeyLayout.keys(width: w, page: .letters, upper: false, globe: true, khmer: true)
         let rows = Dictionary(grouping: ks.filter { $0.rect.minY >= KeyLayout.rowsTop }, by: \.rect.minY).sorted { $0.key < $1.key }
-        XCTAssertEqual(rows.map(\.value.count), [12, 12, 12, 12, 5])  // page, emoji, globe, space, return
+        XCTAssertEqual(rows.map(\.value.count), [12, 12, 12, 12, 5])  // page, globe, emoji, space, return
         XCTAssertEqual(rows[3].value.first?.action, .shift)
         XCTAssertEqual(rows[3].value.last?.action, .backspace)
         XCTAssertEqual(rows[0].value.map(\.action), KhmerKeys.base[0].map { .char($0) })
@@ -84,17 +84,28 @@ final class KeyLayoutTests: XCTestCase {
         XCTAssertGreaterThan(ks.map(\.rect.maxY).max()!, KeyLayout.height)
     }
 
-    func testEmojiKeyFollowsPageOnBothLayoutsAndSpaceStaysUsable() {
+    func testBottomRowDropsTheEmojiKeyWhenThereIsNoGlobe() {
         for khmer in [false, true] {
             for globe in [false, true] {
                 let ks = KeyLayout.keys(width: 375, page: .letters, upper: false, globe: globe, khmer: khmer)
                 let row = ks.filter { $0.rect.minY == ks.map(\.rect.minY).max()! }.sorted { $0.rect.minX < $1.rect.minX }
                 XCTAssertEqual(row.first?.action, .page)
-                XCTAssertEqual(row.map(\.action), [.page] + (globe ? [.globe] : []) + [.emoji, .space, .returnKey])
+                let expected: [KeyAction] = globe ? [.page, .globe, .emoji, .space, .returnKey] : [.page, .space, .returnKey]
+                XCTAssertEqual(row.map(\.action), expected)
                 for (a, b) in zip(row, row.dropFirst()) { XCTAssertLessThan(a.rect.maxX, b.rect.minX) }
                 XCTAssertGreaterThanOrEqual(row.first { $0.action == .space }!.rect.width, 100)
             }
         }
+        let wide = KeyLayout.keys(width: 390, page: .letters, upper: false, globe: false)
+        let page = wide.filter { $0.action == .page }.max { $0.rect.minY < $1.rect.minY }!
+        XCTAssertEqual(page.rect.width, 89.75, accuracy: 0.15)
+        XCTAssertFalse(wide.contains { $0.action == .emoji })
+        let land = KeyLayout.keys(width: 844, page: .letters, upper: false, globe: false, metrics: .phoneLandscape)
+        XCTAssertFalse(land.contains { $0.action == .emoji })
+        XCTAssertFalse(land.contains { $0.action == .globe })
+        let withGlobe = KeyLayout.keys(width: 844, page: .letters, upper: false, globe: true, metrics: .phoneLandscape)
+        XCTAssertTrue(withGlobe.contains { $0.action == .globe })
+        XCTAssertTrue(withGlobe.contains { $0.action == .emoji })
     }
 
     func testKhmerShiftShowsTheShiftLayerInTheSameShape() {
@@ -321,8 +332,8 @@ extension KeyLayoutTests {
     }
 
     func testPhoneMetricsMatchTheMeasuredHeights() {
-        XCTAssertEqual(KeyMetrics.phone.height(extraRow: false), 254, accuracy: 0.01)
-        XCTAssertEqual(KeyMetrics.phoneLarge.height(extraRow: false), 264, accuracy: 0.01)
+        XCTAssertEqual(KeyMetrics.phone.height(extraRow: false), 259, accuracy: 0.01)
+        XCTAssertEqual(KeyMetrics.phoneLarge.height(extraRow: false), 269, accuracy: 0.01)
         XCTAssertEqual(KeyMetrics.phoneLandscape.height(extraRow: false), 187.333, accuracy: 0.01)
         XCTAssertEqual(KeyMetrics.resolve(width: 390, screen: CGSize(width: 390, height: 844), pad: false, compact: false).keyHeight, 43)
         XCTAssertEqual(KeyMetrics.resolve(width: 430, screen: CGSize(width: 430, height: 932), pad: false, compact: false).keyHeight, 45)

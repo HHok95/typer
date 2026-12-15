@@ -75,29 +75,50 @@ jobs:
           PY
           )
           echo "simulator $DEST"
-          rm -rf build/shots.xcresult
-          set +e
-          xcodebuild test \
-            -project ios/KhmerSwift.xcodeproj \
-            -scheme KhmerSwift \
-            -destination "id=$DEST" \
-            -only-testing:KhmerSwiftShots \
-            -only-testing:KhmerSwiftSystemShots \
-            -resultBundlePath build/shots.xcresult \
-            CODE_SIGNING_ALLOWED=NO
-          code=$?
-          set -e
           mkdir -p build/keyboard-shots
-          if ! xcrun xcresulttool export attachments --path build/shots.xcresult --output-path build/keyboard-shots; then
-            echo "xcresulttool export attachments failed; copying PNG payloads"
-            find build/shots.xcresult -type f -print0 | while IFS= read -r -d '' f; do
-              if file -b "$f" | grep -q 'PNG image'; then
-                cp "$f" "build/keyboard-shots/$(basename "$f").png"
-              fi
-            done
-          fi
+          xcrun simctl boot "$DEST" || true
+          xcrun simctl bootstatus "$DEST" -b
+          run_one() {
+            local name="$1"
+            shift
+            xcrun simctl ui "$DEST" appearance "$name" || true
+            # xcodebuild can boot the simulator again. Keep the appearance applied while the test runs.
+            ( while true; do xcrun simctl ui "$DEST" appearance "$name" >/dev/null 2>&1 || true; sleep 2; done ) &
+            local hold=$!
+            disown "$hold" || true
+            rm -rf "build/shots-${name}.xcresult"
+            set +e
+            xcodebuild test \
+              -project ios/KhmerSwift.xcodeproj \
+              -scheme KhmerSwift \
+              -destination "id=$DEST" \
+              -resultBundlePath "build/shots-${name}.xcresult" \
+              CODE_SIGNING_ALLOWED=NO \
+              "$@"
+            local code=$?
+            set -e
+            kill "$hold" 2>/dev/null || true
+            wait "$hold" 2>/dev/null || true
+            if ! xcrun xcresulttool export attachments --path "build/shots-${name}.xcresult" --output-path build/keyboard-shots; then
+              echo "xcresulttool export attachments failed; copying PNG payloads"
+              find "build/shots-${name}.xcresult" -type f -print0 | while IFS= read -r -d '' f; do
+                if file -b "$f" | grep -q 'PNG image'; then
+                  cp "$f" "build/keyboard-shots/$(basename "$f").png"
+                fi
+              done
+            fi
+            echo "$code" > "build/shots-${name}.code"
+          }
+          run_one light \
+            -only-testing:KhmerSwiftShots \
+            -only-testing:KhmerSwiftSystemShots/SystemKeyboardShotTests/testSystemKeyboardLight
+          run_one dark \
+            -only-testing:KhmerSwiftSystemShots/SystemKeyboardShotTests/testSystemKeyboardDark
+          light_code=$(cat build/shots-light.code)
+          dark_code=$(cat build/shots-dark.code)
           find build/keyboard-shots -type f -print
-          exit "$code"
+          if [ "$light_code" -ne 0 ]; then exit "$light_code"; fi
+          exit "$dark_code"
       - if: always()
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
@@ -105,5 +126,6 @@ jobs:
           retention-days: 14
           path: |
             build/keyboard-shots
-            build/shots.xcresult
+            build/shots-light.xcresult
+            build/shots-dark.xcresult
           if-no-files-found: warn

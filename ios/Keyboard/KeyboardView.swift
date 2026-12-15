@@ -113,14 +113,9 @@ struct KeyboardView: View {
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .contentShape(Rectangle())
                         .onTouchUp(onPaste)
-                } else if let hint = model.hint, slots.isEmpty {
-                    Text(hint)
-                        .font(.system(size: 15))
-                        .foregroundColor(KeyStyle.secondary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                        .frame(maxWidth: .infinity)
-                } else if !slots.isEmpty {
+                } else if slots.isEmpty {
+                    restingSlots(model.hint)
+                } else {
                     ForEach(Array(slots.enumerated()), id: \.offset) { i, slot in
                         if i > 0 { barDivider }
                         Text(slot.text)
@@ -132,8 +127,6 @@ struct KeyboardView: View {
                             .contentShape(Rectangle())
                             .onTouchUp { if slot.enabled { slot.tap() } }
                     }
-                } else {
-                    Spacer(minLength: 0)
                 }
             }
             if showClipboardButton {
@@ -159,12 +152,30 @@ struct KeyboardView: View {
         Rectangle().fill(KeyStyle.divider).frame(width: KeyStyle.hairline).padding(.vertical, 10)
     }
 
+    /// Two faint rules, as on the system bar at rest, whether or not the centre slot has the hint.
+    private func restingSlots(_ hint: String?) -> some View {
+        HStack(spacing: 0) {
+            Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity)
+            barDivider
+            Group {
+                if let hint {
+                    Text(hint)
+                        .font(.system(size: 15))
+                        .foregroundColor(KeyStyle.secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            barDivider
+            Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
     private func modeButton(_ title: String, selected: Bool, enabled: Bool, _ action: @escaping () -> Void) -> some View {
         Text(title)
-            .font(.system(size: title == "EN" ? 13 : 18, weight: .semibold))
-            .foregroundColor(KeyStyle.label)
-            .frame(width: 28, height: 28)
-            .background(Circle().fill(selected ? KeyStyle.modeOn : Color.clear))
+            .font(.system(size: 16, weight: selected ? .semibold : .regular))
+            .foregroundColor(selected ? KeyStyle.label : KeyStyle.secondary)
             .frame(width: 44, height: 44)
             .contentShape(Rectangle())
             .opacity(enabled ? 1 : 0.35)
@@ -185,7 +196,7 @@ struct KeyboardView: View {
         var secondary = false
     }
 
-    private var letterFont: CGFloat { model.metrics.keyHeight >= 40 ? 25 : max(15, model.metrics.keyHeight * 0.62) }
+    private var letterFont: CGFloat { model.metrics.keyHeight >= 40 ? 22 : max(15, model.metrics.keyHeight * 0.62) }
     private var functionFont: CGFloat { model.metrics.keyHeight >= 40 ? 16 : 13 }
     private var symbolFont: CGFloat { model.metrics.keyHeight >= 40 ? 20 : 15 }
 
@@ -197,7 +208,7 @@ struct KeyboardView: View {
         case .shift:
             let on = model.shift != .off
             return Look(image: model.shift == .lock ? "capslock.fill" : on ? "shift.fill" : "shift",
-                        role: on ? .letter : .function, font: symbolFont)
+                        role: on ? .shiftOn : .function, font: symbolFont)
         case .symbols:
             return Look(text: model.page == .numbers ? "#+=" : "123", font: functionFont)
         case .page:
@@ -239,15 +250,15 @@ struct KeyboardView: View {
                 EmptyView()
             } else if let text = l.text, !(key.action == .space && pressed) {
                 Text(text)
-                    .font(.system(size: l.font))
-                    .foregroundColor(l.role == .prominent ? Color.white : (l.secondary ? KeyStyle.secondary : KeyStyle.label))
+                    .font(.system(size: l.font, weight: .regular))
+                    .foregroundColor(ink(l))
                     .lineLimit(1)
                     .minimumScaleFactor(0.4)
                     .padding(.horizontal, 2)
             } else if let image = l.image {
                 Image(systemName: image)
                     .font(.system(size: l.font, weight: .regular))
-                    .foregroundColor(l.role == .prominent ? Color.white : KeyStyle.label)
+                    .foregroundColor(ink(l))
             }
         }
         .opacity(disabled ? 0.4 : 1)
@@ -269,18 +280,17 @@ struct KeyboardView: View {
         }
     }
 
+    /// A faint 1 pt shadow under the cap. The system keys have no hard lip, so the fill is not padded.
     @ViewBuilder private func keyCap(role: KeyCapRole, radius: CGFloat) -> some View {
-        let fill = role.fill
-        let lip = role.lip
-        let sunk = role.sunk
-        ZStack {
-            RoundedRectangle(cornerRadius: radius, style: .continuous)
-                .fill(sunk ? fill : lip)
-                .offset(y: sunk ? 0 : 1)
-            RoundedRectangle(cornerRadius: radius, style: .continuous)
-                .fill(fill)
-                .padding(.bottom, sunk ? 0 : 1)
-        }
+        RoundedRectangle(cornerRadius: radius, style: .continuous)
+            .fill(role.fill)
+            .shadow(color: Color.black.opacity(role.resting ? 0.12 : 0), radius: 0, x: 0, y: role.resting ? 1 : 0)
+    }
+
+    private func ink(_ look: Look) -> Color {
+        if look.role == .shiftOn { return .black }
+        if look.role == .prominent { return .white }
+        return look.secondary ? KeyStyle.secondary : KeyStyle.label
     }
 
     private func preview(_ key: Key, width: CGFloat) -> some View {
@@ -390,16 +400,18 @@ struct KeyboardView: View {
     }
 }
 
-private enum KeyRole { case letter, function, prominent }
+private enum KeyRole { case letter, function, prominent, shiftOn }
 
 private enum KeyCapRole {
-    case letter, function, prominent, pressedLetter, pressedFunction, pressedProminent
+    case letter, function, prominent, shiftOn
+    case pressedLetter, pressedFunction, pressedProminent, pressedShiftOn
 
     init(_ role: KeyRole) {
         switch role {
         case .letter: self = .letter
         case .function: self = .function
         case .prominent: self = .prominent
+        case .shiftOn: self = .shiftOn
         }
     }
 
@@ -408,6 +420,7 @@ private enum KeyCapRole {
         case .letter: return .pressedLetter
         case .function: return .pressedFunction
         case .prominent: return .pressedProminent
+        case .shiftOn: return .pressedShiftOn
         }
     }
 
@@ -417,49 +430,41 @@ private enum KeyCapRole {
         case .function, .pressedLetter: return KeyStyle.functionFill
         case .prominent: return KeyStyle.returnBlue
         case .pressedProminent: return KeyStyle.returnPressed
+        case .shiftOn: return KeyStyle.shiftOnFill
+        case .pressedShiftOn: return KeyStyle.shiftOnPressed
         }
     }
 
-    var lip: Color {
+    var resting: Bool {
         switch self {
-        case .letter: return KeyStyle.letterLip
-        case .function: return KeyStyle.functionLip
-        case .prominent: return KeyStyle.returnLip
-        default: return fill
-        }
-    }
-
-    var sunk: Bool {
-        switch self {
-        case .pressedLetter, .pressedFunction, .pressedProminent: return true
-        default: return false
+        case .pressedLetter, .pressedFunction, .pressedProminent, .pressedShiftOn: return false
+        default: return true
         }
     }
 }
 
 enum KeyStyle {
-    /// iOS 26.5 system keyboard, from the simulator framebuffer.
-    /// In light mode every key is white, including shift, delete, 123 and return. The tray is #DFE0E6.
-    /// Dark letter keys are #6B6B6B and function keys #474747. A 1 pt lip is the key shadow. No borders.
+    /// iOS 26.5 system keyboard. Light keys are white on a #DFE0E6 tray, from the simulator framebuffer.
+    /// Dark uses the system colours that match that keyboard: tertiary background for the tray,
+    /// systemGray3 for function keys, systemGray for a pressed letter. Letter keys stay #6B6B6B,
+    /// which sits between systemGray and systemGray2 and matches neither. An engaged shift key is white
+    /// in both appearances, with a black glyph. Each cap has a faint 1 pt shadow and no hard lip.
     static let radius: CGFloat = KeyMetrics.radius
     static var hairline: CGFloat { 1 / UIScreen.main.scale }
 
-    static let tray = dynamic(light: rgb(0xDF, 0xE0, 0xE6), dark: rgb(0x2C, 0x2C, 0x2E))
-    static let trayUI = UIColor { $0.userInterfaceStyle == .dark ? rgb(0x2C, 0x2C, 0x2E) : rgb(0xDF, 0xE0, 0xE6) }
+    static let tray = dynamic(light: rgb(0xDF, 0xE0, 0xE6), dark: .tertiarySystemBackground)
+    static let trayUI = UIColor { $0.userInterfaceStyle == .dark ? .tertiarySystemBackground : rgb(0xDF, 0xE0, 0xE6) }
     static let letterFill = dynamic(light: .white, dark: rgb(0x6B, 0x6B, 0x6B))
-    static let functionFill = dynamic(light: .white, dark: rgb(0x47, 0x47, 0x47))
-    /// The mode chip. Light keys are white, so the chip keeps a gray of its own.
-    static let modeOn = dynamic(light: rgb(0xD1, 0xD3, 0xD9), dark: rgb(0x47, 0x47, 0x47))
-    static let letterLip = dynamic(light: rgb(0x8E, 0x90, 0x96), dark: rgb(0x1C, 0x1C, 0x1E))
-    static let functionLip = dynamic(light: rgb(0x8E, 0x90, 0x96), dark: rgb(0x1C, 0x1C, 0x1E))
-    static let pressedLetter = dynamic(light: rgb(0xDF, 0xE0, 0xE6), dark: rgb(0x8E, 0x8E, 0x93))
-    static let pressedLetterUI = UIColor { $0.userInterfaceStyle == .dark ? rgb(0x8E, 0x8E, 0x93) : rgb(0xDF, 0xE0, 0xE6) }
-    static let label = dynamic(light: .black, dark: .white)
-    static let secondary = dynamic(light: UIColor.black.withAlphaComponent(0.45), dark: UIColor.white.withAlphaComponent(0.55))
-    static let divider = dynamic(light: UIColor.black.withAlphaComponent(0.18), dark: UIColor.white.withAlphaComponent(0.2))
-    static let returnBlue = dynamic(light: rgb(0x00, 0x7A, 0xFF), dark: rgb(0x0A, 0x84, 0xFF))
+    static let functionFill = dynamic(light: .white, dark: .systemGray3)
+    static let shiftOnFill = Color.white
+    static let shiftOnPressed = Color(rgb(0xE5, 0xE5, 0xEA))
+    static let pressedLetter = dynamic(light: rgb(0xDF, 0xE0, 0xE6), dark: .systemGray)
+    static let pressedLetterUI = UIColor { $0.userInterfaceStyle == .dark ? .systemGray : rgb(0xDF, 0xE0, 0xE6) }
+    static let label = Color(UIColor.label)
+    static let secondary = Color(UIColor.secondaryLabel)
+    static let divider = Color(UIColor.separator)
+    static let returnBlue = Color(UIColor.systemBlue)
     static let returnPressed = dynamic(light: rgb(0x00, 0x63, 0xCC), dark: rgb(0x00, 0x6A, 0xD4))
-    static let returnLip = dynamic(light: rgb(0x00, 0x5A, 0xB8), dark: rgb(0x00, 0x4E, 0x9A))
 
     /// Names the emoji panel and the clipboard list already use.
     static var letterFg: Color { label }

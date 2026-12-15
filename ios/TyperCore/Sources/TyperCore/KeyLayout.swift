@@ -38,9 +38,10 @@ public struct Key: Equatable {
 ///
 /// Phone portrait (844–874 pt iPhone, iOS 26.5, keys lined up with Apple's in the same field):
 /// 6.5 pt side inset, 6 pt key gap, 11 pt row gap, 43 pt key caps, 7.9 pt continuous corners.
-/// The prediction bar is 38 pt with an 8 pt gap under it (46 pt). The last row ends 3 pt above
-/// the bottom of a third-party keyboard's view. A 900 pt-or-taller phone uses 45 pt caps and 5 pt
-/// under the last row (264 pt). A home-button phone uses 42 pt caps on a 54 pt pitch.
+/// The prediction bar is 38 pt. Phone keys start 13 pt under that (51 pt), which is where the
+/// system rows start. The last row ends 3 pt above the bottom of a third-party keyboard's view.
+/// A 900 pt-or-taller phone uses 45 pt caps and 5 pt under the last row (269 pt). A home-button
+/// phone uses 42 pt caps on a 54 pt pitch.
 /// Landscape is 27.33 pt caps on a 35.33 pt pitch, return starting on letter column 8.
 /// iPad figures are the docked and floating sizes measured the same way. The docked iPad keeps
 /// 44 pt clear at the top because some apps draw the shortcut bar over a custom keyboard.
@@ -87,15 +88,15 @@ public struct KeyMetrics: Equatable {
 
     /// iOS 26 regular iPhone, portrait.
     public static let phone = KeyMetrics(
-        side: 6.5, gap: 6, rowGap: 11, keyHeight: 43, barHeight: 38, barGap: 8, keysBottom: 3,
+        side: 6.5, gap: 6, rowGap: 11, keyHeight: 43, barHeight: 38, barGap: 13, keysBottom: 3,
         radius: radius, returnColumn: nil, modifierRatio: nil, padDocked: false, topClearance: 0)
 
     public static let phoneLarge = KeyMetrics(
-        side: 6.5, gap: 6, rowGap: 11, keyHeight: 45, barHeight: 38, barGap: 8, keysBottom: 5,
+        side: 6.5, gap: 6, rowGap: 11, keyHeight: 45, barHeight: 38, barGap: 13, keysBottom: 5,
         radius: radius, returnColumn: nil, modifierRatio: nil, padDocked: false, topClearance: 0)
 
     public static let phoneHome = KeyMetrics(
-        side: 6.5, gap: 6, rowGap: 12, keyHeight: 42, barHeight: 38, barGap: 8, keysBottom: 4,
+        side: 6.5, gap: 6, rowGap: 12, keyHeight: 42, barHeight: 38, barGap: 13, keysBottom: 4,
         radius: radius, returnColumn: nil, modifierRatio: nil, padDocked: false, topClearance: 0)
 
     public static let phoneLandscape = KeyMetrics(
@@ -338,15 +339,14 @@ public enum KeyLayout {
         let returnStart = left + (form == .webSearch ? 8.25 : 7.5) * pitch
         var block: [KeyAction] = [.page]
         if globe { block.append(.globe) }
-        let emojiInColumn = globe
-        if !emojiInColumn { block.append(.emoji) }
         let blockW = (blockEnd - left - CGFloat(block.count - 1) * gap) / CGFloat(max(block.count, 1))
         var x = left
         for action in block {
             add(&out, action, x, y, blockW, h)
             x += blockW + gap
         }
-        if emojiInColumn {
+        // Without the globe key the system draws emoji below the row, so 123 stays one wide key.
+        if globe {
             add(&out, .emoji, x, y, letter, h)
             x += letter + gap
         }
@@ -370,7 +370,7 @@ public enum KeyLayout {
                                            form: KeyForm, column: CGFloat, padDocked: Bool) {
         var lead: [KeyAction] = [.page]
         if globe { lead.append(.globe) }
-        lead.append(.emoji)
+        if globe { lead.append(.emoji) }
         for (i, action) in lead.enumerated() {
             let x = left + CGFloat(i) * pitch
             add(&out, action, x, y, letter, h)
@@ -395,7 +395,7 @@ public enum KeyLayout {
                                       form: KeyForm, padDocked: Bool) {
         var fixed: [(KeyAction, CGFloat)] = [(.page, mod)]
         if globe { fixed.append((.globe, mod)) }
-        if form != .url { fixed.append((.emoji, mod)) }
+        if globe && form != .url { fixed.append((.emoji, mod)) }
         switch form {
         case .email:
             fixed.append((.char("@"), letter))
@@ -516,7 +516,7 @@ public struct LongPressPanel: Equatable {
         self.options = options
         let cw = r.width + 8
         let step = r.midX < width / 2 ? cw : -cw
-        // The top row starts under a 46 pt bar. A 48 pt cell would cover that key, so the cell shrinks to fit.
+        // The top row starts under the suggestion bar. A 48 pt cell would cover that key, so the cell shrinks to fit.
         let gap: CGFloat = 4
         let h = min(Self.cellHeight, max(r.minY - gap, 1))
         let y = max(0, r.minY - gap - h)
