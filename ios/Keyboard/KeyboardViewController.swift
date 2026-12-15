@@ -153,7 +153,6 @@ final class KeyboardViewController: UIInputViewController {
     private var clipboardOn: Bool { hasFullAccess && ClipSettings.isOn(UserDefaults(suiteName: ClipSettings.group)) }
     private var heightConstraint: NSLayoutConstraint!
     private var hosting: UIHostingController<KeyboardView>?
-    private var screenTraits: UITraitChangeRegistration?
     private var hintRecord = HintRecord.load()
     private var hintCounted = false
     private var periodOn = true
@@ -274,9 +273,6 @@ final class KeyboardViewController: UIInputViewController {
         registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (self: KeyboardViewController, _: UITraitCollection) in
             self.pushAppearance()
         }
-        screenTraits = UIScreen.main.registerForTraitChanges([UITraitUserInterfaceStyle.self]) { [weak self] (_: UIScreen, _: UITraitCollection) in
-            self?.pushAppearance()
-        }
     }
 
     /// Near the screen edges iOS holds a touch's start back while it checks for a system edge swipe: a tap still
@@ -309,7 +305,7 @@ final class KeyboardViewController: UIInputViewController {
         guard view.window != nil, let hosting else { return }
         let screen = view.window?.windowScene?.screen.traitCollection.userInterfaceStyle
             ?? UIScreen.main.traitCollection.userInterfaceStyle
-        let keyboard = textDocumentProxy.keyboardAppearance
+        let keyboard = textDocumentProxy.keyboardAppearance ?? .default
         let style = KeyboardChrome.resolve(keyboard: keyboard, screen: screen)
         let forced = keyboard == .dark || keyboard == .light
         let parent: UIUserInterfaceStyle = forced ? style : .unspecified
