@@ -21,6 +21,8 @@ struct EmojiPanel: View {
     /// The index of the section at the left edge, which is the highlighted category.
     @State private var current = 0
     @State private var scroller = EmojiGrid.Scroller()
+    @Environment(\.colorScheme) private var scheme
+    private var palette: KeyPalette { KeyPalette.resolve(scheme) }
 
     private let barHeight: CGFloat = 40
     private let titleHeight = EmojiGridLayout.headerHeight
@@ -49,7 +51,7 @@ struct EmojiPanel: View {
             if globe { barKey { Image(systemName: "globe").font(.system(size: 18)) }.onTouchUp(onGlobe).accessibilityLabel("Next keyboard") }
             ForEach(sections.indices, id: \.self) { i in
                 Image(systemName: sections[i].symbol).font(.system(size: 16))
-                    .foregroundColor(i == current ? KeyStyle.letterFg : KeyStyle.sys)
+                    .foregroundColor(i == current ? palette.label : palette.secondary)
                     .frame(maxWidth: .infinity, minHeight: barHeight)
                     .onTouchUp { scroller.scroll(to: i) }
                     .accessibilityLabel(sections[i].title).accessibilityAddTraits(.isButton)
@@ -60,9 +62,9 @@ struct EmojiPanel: View {
     }
 
     private func barKey<L: View>(@ViewBuilder _ label: () -> L) -> some View {
-        label().foregroundColor(KeyStyle.function.foreground)
+        label().foregroundColor(palette.label)
             .frame(width: 52, height: 36)
-            .background(KeyStyle.function.background)
+            .background(palette.function)
             .clipShape(RoundedRectangle(cornerRadius: KeyStyle.radius, style: .continuous))
             .accessibilityAddTraits(.isButton)
     }
@@ -310,26 +312,34 @@ struct EmojiSearchBar: View {
     let query: String
     let results: [String]
     let onPick: (String) -> Void
+    @Environment(\.colorScheme) private var scheme
 
-    static func field(query: String) -> some View {
-        HStack(spacing: 6) {
-            Image(systemName: "magnifyingglass").foregroundColor(KeyStyle.sys)
-            Text(query.isEmpty ? "Search Emoji" : query + "|").foregroundColor(query.isEmpty ? KeyStyle.sys : KeyStyle.letterFg)
-                .lineLimit(1).truncationMode(.head)
-            Spacer(minLength: 0)
+    static func field(query: String) -> some View { FieldChrome(query: query) }
+
+    private struct FieldChrome: View {
+        let query: String
+        @Environment(\.colorScheme) private var scheme
+        var body: some View {
+            let palette = KeyPalette.resolve(scheme)
+            HStack(spacing: 6) {
+                Image(systemName: "magnifyingglass").foregroundColor(palette.secondary)
+                Text(query.isEmpty ? "Search Emoji" : query + "|").foregroundColor(query.isEmpty ? palette.secondary : palette.label)
+                    .lineLimit(1).truncationMode(.head)
+                Spacer(minLength: 0)
+            }
+            .font(.system(size: 16))
+            .padding(.horizontal, 8)
+            .frame(height: EmojiSearchBar.fieldHeight)
+            .background(palette.function)
+            .clipShape(RoundedRectangle(cornerRadius: KeyStyle.radius, style: .continuous))
         }
-        .font(.system(size: 16))
-        .padding(.horizontal, 8)
-        .frame(height: fieldHeight)
-        .background(KeyStyle.function.background)
-        .clipShape(RoundedRectangle(cornerRadius: KeyStyle.radius, style: .continuous))
     }
 
     var body: some View {
         VStack(spacing: 4) {
             Self.field(query: query).accessibilityLabel("Search Emoji").accessibilityValue(query)
             if results.isEmpty && !query.trimmingCharacters(in: .whitespaces).isEmpty {
-                Text("No emoji").font(.system(size: 15)).foregroundColor(KeyStyle.sys)
+                Text("No emoji").font(.system(size: 15)).foregroundColor(KeyPalette.resolve(scheme).secondary)
                     .frame(maxWidth: .infinity, minHeight: Self.resultsHeight)
             } else {
                 ScrollView(.horizontal, showsIndicators: false) {

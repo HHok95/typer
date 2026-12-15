@@ -152,6 +152,8 @@ final class KeyboardViewController: UIInputViewController {
     /// The Companion app's Clipboard history switch; readable only with Full Access.
     private var clipboardOn: Bool { hasFullAccess && ClipSettings.isOn(UserDefaults(suiteName: ClipSettings.group)) }
     private var heightConstraint: NSLayoutConstraint!
+    private var hosting: UIHostingController<KeyboardView>?
+    private var screenTraits: UITraitChangeRegistration?
     private var hintRecord = HintRecord.load()
     private var hintCounted = false
     private var periodOn = true
@@ -224,8 +226,8 @@ final class KeyboardViewController: UIInputViewController {
                 onGlobe: { [unowned self] in advanceToNextInputMode() },
                 onLetters: { [unowned self] in keyFeedback(); model.showEmoji = false; model.page = .letters; refresh() },  // refresh: back to the layout's height
                 onDelete: { [unowned self] in keyFeedback(); textDocumentProxy.deleteBackward() }))  // a grapheme, ZWJ emoji included
+        self.hosting = hosting
         hosting.view.translatesAutoresizingMaskIntoConstraints = false
-        hosting.view.backgroundColor = KeyStyle.trayUI
         hosting.view.clipsToBounds = true  // nothing left drawn outside when the height shrinks (Khmer layout -> Latin)
         hosting.view.isMultipleTouchEnabled = true
         addChild(hosting)
@@ -269,6 +271,12 @@ final class KeyboardViewController: UIInputViewController {
         heightConstraint = view.heightAnchor.constraint(equalToConstant: model.height)
         heightConstraint.priority = UILayoutPriority(999)
         heightConstraint.isActive = true
+        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (self: KeyboardViewController, _: UITraitCollection) in
+            self.pushAppearance()
+        }
+        screenTraits = UIScreen.main.registerForTraitChanges([UITraitUserInterfaceStyle.self]) { [weak self] (_: UIScreen, _: UITraitCollection) in
+            self?.pushAppearance()
+        }
     }
 
     /// Near the screen edges iOS holds a touch's start back while it checks for a system edge swipe: a tap still
@@ -291,7 +299,43 @@ final class KeyboardViewController: UIInputViewController {
         super.viewWillLayoutSubviews()
         updateMetrics()
         if heightConstraint != nil, heightConstraint.constant != model.height { heightConstraint.constant = model.height }
-        view.backgroundColor = KeyStyle.trayUI
+        pushAppearance()
+        paintBackground()
+    }
+
+    /// Follows the screen, unless the field asked for a light or dark keyboard.
+    /// The hosting controller gets a concrete style so SwiftUI redraws without a reload.
+    private func pushAppearance() {
+        guard view.window != nil, let hosting else { return }
+        let screen = view.window?.windowScene?.screen.traitCollection.userInterfaceStyle
+            ?? UIScreen.main.traitCollection.userInterfaceStyle
+        let keyboard = textDocumentProxy.keyboardAppearance
+        let style = KeyboardChrome.resolve(keyboard: keyboard, screen: screen)
+        let forced = keyboard == .dark || keyboard == .light
+        let parent: UIUserInterfaceStyle = forced ? style : .unspecified
+        if overrideUserInterfaceStyle != parent { overrideUserInterfaceStyle = parent }
+        if hosting.overrideUserInterfaceStyle != style { hosting.overrideUserInterfaceStyle = style }
+    }
+
+    /// iOS 26's rounded container sits a few points above the extension window. An opaque tray
+    /// makes that strip a second band. Clear the window so the container is the only surface.
+    private func paintBackground() {
+        let clear: Bool
+        if #available(iOS 26, *) { clear = true } else { clear = false }
+        let color: UIColor = clear ? .clear : KeyStyle.trayUI
+        view.backgroundColor = color
+        view.isOpaque = !clear
+        hosting?.view.backgroundColor = color
+        hosting?.view.isOpaque = !clear
+        guard clear else { return }
+        var ancestor = view.superview
+        while let current = ancestor {
+            current.backgroundColor = .clear
+            current.isOpaque = false
+            ancestor = current.superview
+        }
+        view.window?.backgroundColor = .clear
+        view.window?.isOpaque = false
         for sub in view.subviews {
             let name = String(describing: type(of: sub))
             if name.contains("VisualEffect") || name.contains("Backdrop") { sub.isHidden = true }
@@ -383,15 +427,8 @@ final class KeyboardViewController: UIInputViewController {
         }
     }
 
-    /// Follows the field's keyboardAppearance. `.default` leaves the trait collection alone.
-    private func applyAppearance() {
-        let style: UIUserInterfaceStyle = switch textDocumentProxy.keyboardAppearance {
-        case .dark: .dark
-        case .light: .light
-        default: .unspecified
-        }
-        if overrideUserInterfaceStyle != style { overrideUserInterfaceStyle = style }
-    }
+    /// Follows the field's keyboardAppearance. `.default` tracks the screen, including a live change.
+    private func applyAppearance() { pushAppearance() }
 
     private func updateMetrics() {
         let screen = view.window?.windowScene?.screen.bounds.size ?? UIScreen.main.bounds.size

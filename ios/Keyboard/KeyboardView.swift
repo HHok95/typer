@@ -19,6 +19,15 @@ struct KeyboardView: View {
     let onLetters: () -> Void
     let onDelete: () -> Void
 
+    @Environment(\.colorScheme) private var scheme
+    private var palette: KeyPalette { KeyPalette.resolve(scheme) }
+    /// iOS 26 draws the rounded keyboard container behind the extension. Painting our own tray
+    /// leaves that container as a second band along the top. A clear view lets it show through.
+    private var usesSystemTray: Bool {
+        if #available(iOS 26, *) { return true }
+        return false
+    }
+
     /// Keys are drawn only. The UIKit TouchLayer above this view takes every touch on them.
     var body: some View {
         GeometryReader { geo in
@@ -60,7 +69,7 @@ struct KeyboardView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .clipped()
         }
-        .background(KeyStyle.tray)
+        .background(usesSystemTray ? Color.clear : palette.tray)
         .ignoresSafeArea()
     }
 
@@ -108,7 +117,7 @@ struct KeyboardView: View {
                 if let paste = pasteLabel {
                     Text(oneLine(paste))
                         .font(.system(size: 17))
-                        .foregroundColor(KeyStyle.label)
+                        .foregroundColor(palette.label)
                         .lineLimit(1)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .contentShape(Rectangle())
@@ -120,7 +129,7 @@ struct KeyboardView: View {
                         if i > 0 { barDivider }
                         Text(slot.text)
                             .font(.system(size: 17))
-                            .foregroundColor(KeyStyle.label)
+                            .foregroundColor(palette.label)
                             .lineLimit(1)
                             .minimumScaleFactor(0.6)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -132,7 +141,7 @@ struct KeyboardView: View {
             if showClipboardButton {
                 Image(systemName: model.showClipboard ? "clipboard.fill" : "clipboard")
                     .font(.system(size: 18))
-                    .foregroundColor(KeyStyle.label)
+                    .foregroundColor(palette.label)
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
                     .onTouchUp(onClipboard)
@@ -141,7 +150,8 @@ struct KeyboardView: View {
         }
         .padding(.leading, 2)
         .padding(.trailing, showClipboardButton ? 2 : 0)
-        .frame(height: max(model.metrics.barHeight, 44))
+        // The stock bar fills the strip above the keys. Keys stay where they already line up.
+        .frame(height: model.metrics.barHeight + model.metrics.barGap)
     }
 
     private var showClipboardButton: Bool {
@@ -149,7 +159,7 @@ struct KeyboardView: View {
     }
 
     private var barDivider: some View {
-        Rectangle().fill(KeyStyle.divider).frame(width: KeyStyle.hairline).padding(.vertical, 10)
+        Rectangle().fill(palette.divider).frame(width: KeyStyle.hairline).padding(.vertical, 10)
     }
 
     /// Two faint rules, as on the system bar at rest, whether or not the centre slot has the hint.
@@ -161,7 +171,7 @@ struct KeyboardView: View {
                 if let hint {
                     Text(hint)
                         .font(.system(size: 15))
-                        .foregroundColor(KeyStyle.secondary)
+                        .foregroundColor(palette.secondary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                 }
@@ -175,7 +185,7 @@ struct KeyboardView: View {
     private func modeButton(_ title: String, selected: Bool, enabled: Bool, _ action: @escaping () -> Void) -> some View {
         Text(title)
             .font(.system(size: 16, weight: selected ? .semibold : .regular))
-            .foregroundColor(selected ? KeyStyle.label : KeyStyle.secondary)
+            .foregroundColor(selected ? palette.label : palette.secondary)
             .frame(width: 44, height: 44)
             .contentShape(Rectangle())
             .opacity(enabled ? 1 : 0.35)
@@ -283,13 +293,13 @@ struct KeyboardView: View {
     /// The system framebuffer goes from the key fill straight to the tray, with no lip and no darker band.
     @ViewBuilder private func keyCap(role: KeyCapRole, radius: CGFloat) -> some View {
         RoundedRectangle(cornerRadius: radius, style: .continuous)
-            .fill(role.fill)
+            .fill(role.color(in: palette))
     }
 
     private func ink(_ look: Look) -> Color {
         if look.role == .prominent { return .white }
         if look.role == .shiftOn { return .black }
-        return look.secondary ? KeyStyle.secondary : KeyStyle.label
+        return look.secondary ? palette.secondary : palette.label
     }
 
     private func preview(_ key: Key, width: CGFloat) -> some View {
@@ -299,13 +309,13 @@ struct KeyboardView: View {
         let x = min(max(4, key.rect.midX - w / 2), width - w - 4)
         return Text(look(key.action).text ?? "")
             .font(.system(size: 32))
-            .foregroundColor(KeyStyle.label)
+            .foregroundColor(palette.label)
             .lineLimit(1)
             .minimumScaleFactor(0.5)
             .frame(width: w, height: h)
             .background(
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(KeyStyle.letterFill)
+                    .fill(palette.letter)
                     .shadow(color: Color.black.opacity(0.18), radius: 6, x: 0, y: 2)
             )
             .offset(x: x, y: y)
@@ -315,18 +325,18 @@ struct KeyboardView: View {
         let all = p.cells.reduce(p.cells[0]) { $0.union($1) }
         return ZStack(alignment: .topLeading) {
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(KeyStyle.letterFill)
+                .fill(palette.letter)
                 .shadow(color: Color.black.opacity(0.18), radius: 8, x: 0, y: 2)
                 .frame(width: all.width, height: all.height)
             ForEach(p.cells.indices, id: \.self) { i in
                 let label = KhmerKeys.optionLabel(for: p.options[i])
                 let selected = i == model.panelSelected
                 optionText(label)
-                    .foregroundColor(KeyStyle.label)
+                    .foregroundColor(palette.label)
                     .frame(width: p.cells[i].width - 4, height: p.cells[i].height - 8)
                     .background(
                         RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .fill(selected ? KeyStyle.pressedLetter : Color.clear)
+                            .fill(selected ? palette.pressed : Color.clear)
                     )
                     .frame(width: p.cells[i].width, height: p.cells[i].height)
                     .offset(x: p.cells[i].minX - all.minX, y: 0)
@@ -352,14 +362,14 @@ struct KeyboardView: View {
                     .overlay(alignment: .trailing) {
                         Button { onPinClip(c) } label: {
                             Image(systemName: c.isPinned ? "pin.fill" : "pin").font(.system(size: 16))
-                                .foregroundColor(c.isPinned ? KeyStyle.label : KeyStyle.secondary)
+                                .foregroundColor(c.isPinned ? palette.label : palette.secondary)
                                 .frame(width: 44, height: 44).contentShape(Rectangle())
                         }
                         .accessibilityLabel(c.isPinned ? "Unpin" : "Pin")
                     }
             }
             if model.clips.isEmpty {
-                Text("Text you copy shows here for an hour").font(.system(size: 16)).foregroundColor(KeyStyle.secondary)
+                Text("Text you copy shows here for an hour").font(.system(size: 16)).foregroundColor(palette.secondary)
                     .multilineTextAlignment(.center).padding(.horizontal, 12).padding(.vertical, 20)
                     .frame(maxWidth: .infinity)
             } else if model.clips.contains(where: { !$0.isPinned }) {
@@ -378,7 +388,7 @@ struct KeyboardView: View {
         }
         .contentMargins(.vertical, 4, for: .scrollContent)
         .noScrollEdgeBlur()
-        .background(KeyStyle.letterFill)
+        .background(palette.letter)
         .clipShape(RoundedRectangle(cornerRadius: model.metrics.radius, style: .continuous))
     }
 
@@ -394,8 +404,8 @@ struct KeyboardView: View {
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             .contentShape(Rectangle())
         }
-        .foregroundColor(KeyStyle.label)
-        .overlay(alignment: .bottom) { Rectangle().fill(KeyStyle.divider).frame(height: KeyStyle.hairline).padding(.horizontal, 12) }
+        .foregroundColor(palette.label)
+        .overlay(alignment: .bottom) { Rectangle().fill(palette.divider).frame(height: KeyStyle.hairline).padding(.horizontal, 12) }
     }
 }
 
@@ -422,15 +432,55 @@ private enum KeyCapRole {
         }
     }
 
-    var fill: Color {
+    func color(in palette: KeyPalette) -> Color {
         switch self {
-        case .letter: return KeyStyle.letterFill
-        case .function: return KeyStyle.functionFill
-        case .prominent: return KeyStyle.returnBlue
+        case .letter: return palette.letter
+        case .function: return palette.function
+        case .prominent: return palette.returnBlue
         case .shiftOn: return .white
-        case .pressedProminent: return KeyStyle.returnPressed
-        case .pressedShiftOn: return KeyStyle.shiftOnPressed
-        case .pressedLetter, .pressedFunction: return KeyStyle.pressedLetter
+        case .pressedProminent: return palette.returnPressed
+        case .pressedShiftOn: return palette.shiftPressed
+        case .pressedLetter, .pressedFunction: return palette.pressed
+        }
+    }
+}
+
+/// Fills chosen from the SwiftUI color scheme, so a live appearance change redraws the keys.
+struct KeyPalette {
+    var tray: Color
+    var letter: Color
+    var function: Color
+    var pressed: Color
+    var shiftPressed: Color
+    var label: Color
+    var secondary: Color
+    var divider: Color
+    var returnBlue: Color
+    var returnPressed: Color
+
+    static func resolve(_ scheme: ColorScheme) -> KeyPalette {
+        let dark = scheme == .dark
+        return KeyPalette(
+            tray: dark ? Color(rgb(0x17, 0x17, 0x17)) : Color(rgb(0xDF, 0xE0, 0xE6)),
+            letter: dark ? Color(rgb(0x3D, 0x3D, 0x3D)) : .white,
+            function: dark ? Color(rgb(0x3D, 0x3D, 0x3D)) : .white,
+            pressed: dark ? Color(rgb(0x63, 0x63, 0x66)) : Color(rgb(0xDF, 0xE0, 0xE6)),
+            shiftPressed: dark ? Color(rgb(0xD1, 0xD1, 0xD6)) : Color(rgb(0xDF, 0xE0, 0xE6)),
+            label: dark ? .white : .black,
+            secondary: dark ? Color(white: 0.62) : Color(white: 0.45),
+            divider: dark ? Color.white.opacity(0.18) : Color.black.opacity(0.16),
+            returnBlue: dark ? Color(rgb(0x0A, 0x84, 0xFF)) : Color(rgb(0x00, 0x7A, 0xFF)),
+            returnPressed: dark ? Color(rgb(0x00, 0x6A, 0xD4)) : Color(rgb(0x00, 0x63, 0xCC)))
+    }
+}
+
+/// The field's keyboardAppearance wins. `.default` follows the screen, including a change while the keyboard is open.
+enum KeyboardChrome {
+    static func resolve(keyboard: UIKeyboardAppearance, screen: UIUserInterfaceStyle) -> UIUserInterfaceStyle {
+        switch keyboard {
+        case .dark: return .dark
+        case .light: return .light
+        default: return screen == .dark ? .dark : .light
         }
     }
 }
@@ -469,7 +519,7 @@ struct KeyFill {
     var foreground: Color { KeyStyle.label }
 }
 
-private func rgb(_ r: Int, _ g: Int, _ b: Int) -> UIColor {
+func rgb(_ r: Int, _ g: Int, _ b: Int) -> UIColor {
     UIColor(red: CGFloat(r) / 255, green: CGFloat(g) / 255, blue: CGFloat(b) / 255, alpha: 1)
 }
 
