@@ -266,14 +266,20 @@ public final class Composer {
 
     /// Whether the text before the caret is still inside the phrase. A nil context counts as yes:
     /// some hosts never report it, and a false "moved" would end every phrase after one letter.
-    /// The caret may sit in the middle of the marked text, so a prefix of the phrase still counts.
+    /// A caret in the middle counts only when the text before it is the prefix this Composer placed.
+    /// Any other prefix means the host moved the caret.
     private func stillAfterPhrase() -> Bool {
         guard let before = proxy.documentContextBeforeInput else { return true }
         if !usesMarkedText { return before.hasSuffix(shown) }
         if before.hasSuffix(typed) || before == anchor { return true }  // iOS may or may not count marked text
-        guard let anchor else { return typed.hasPrefix(before) }
-        guard before.hasPrefix(anchor) else { return false }
-        return typed.hasPrefix(before.dropFirst(anchor.count))
+        let inside: String
+        if let anchor {
+            guard before.hasPrefix(anchor) else { return false }
+            inside = String(before.dropFirst(anchor.count))
+        } else {
+            inside = before
+        }
+        return inside == String(typed.prefix(caret))
     }
 
     /// Focus left the field or the keyboard was dismissed: keep the phrase as typed.

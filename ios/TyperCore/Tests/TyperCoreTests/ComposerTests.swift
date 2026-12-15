@@ -449,11 +449,12 @@ final class CompositionCaretTests: XCTestCase {
         XCTAssertTrue(composer.backspace())
         XCTAssertEqual(composer.typed, "knhom")
         XCTAssertEqual(composer.trackpad(dx: 2, lines: 0), .inside)
+        XCTAssertEqual(composer.caret, 2)  // |knhom, two places: the caret sits before h
         XCTAssertTrue(composer.backspace())
-        XCTAssertEqual(composer.typed, "knom")
+        XCTAssertEqual(composer.typed, "khom")  // backspace deletes n, the letter before that caret
         XCTAssertEqual(composer.caret, 1)
-        XCTAssertEqual(composer.suggestions, ["knom"])
-        XCTAssertEqual(proxy.markedText, "knom")
+        XCTAssertEqual(composer.suggestions, ["khom"])
+        XCTAssertEqual(proxy.markedText, "khom")
         XCTAssertEqual(proxy.marked, 1)
         XCTAssertEqual(proxy.markedAfter, 3)
     }
