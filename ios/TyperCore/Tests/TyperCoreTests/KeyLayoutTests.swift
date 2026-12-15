@@ -4,7 +4,7 @@ import XCTest
 
 final class KeyLayoutTests: XCTestCase {
     let w: CGFloat = 390
-    var letters: [Key] { KeyLayout.keys(width: w, page: .letters, upper: false, globe: true, bar: []) }
+    var letters: [Key] { KeyLayout.keys(width: w, page: .letters, upper: false, globe: true) }
 
     func key(_ a: KeyAction, in keys: [Key]) -> Key { keys.first { $0.action == a }! }
 
@@ -38,73 +38,79 @@ final class KeyLayoutTests: XCTestCase {
 
     func testRowsFitTheWidthAndKeyboardHeight() {
         for page in [KeyPage.letters, .numbers, .symbols] {
-            let ks = KeyLayout.keys(width: w, page: page, upper: false, globe: true, bar: KeyLayout.punctuation)
+            let ks = KeyLayout.keys(width: w, page: page, upper: false, globe: true)
             XCTAssertEqual(ks.map(\.rect.maxX).max()!, w - KeyLayout.margin, accuracy: 0.01)
             XCTAssertEqual(ks.map(\.rect.minX).min()!, KeyLayout.margin, accuracy: 0.01)
-            XCTAssertLessThanOrEqual(ks.map(\.rect.maxY).max()!, KeyLayout.height)
+            XCTAssertLessThanOrEqual(ks.map(\.rect.maxY).max()!, KeyLayout.height + 0.01)
+            assertNoOverlap(ks, width: w)
         }
     }
 
-    func testShiftShowsUppercaseGlobeIsOptionalBarHasSixPunctuationKeys() {
-        let up = KeyLayout.keys(width: w, page: .letters, upper: true, globe: false, bar: [])
+    func testShiftShowsUppercaseAndGlobeIsOptional() {
+        let up = KeyLayout.keys(width: w, page: .letters, upper: true, globe: false)
         XCTAssertTrue(up.contains { $0.action == .char("Q") })
         XCTAssertFalse(up.contains { $0.action == .globe })
-        let bar = KeyLayout.keys(width: w, page: .letters, upper: false, globe: true, bar: KeyLayout.punctuation)
-        XCTAssertEqual(bar.filter { if case .punct = $0.action { true } else { false } }.count, 6)
-        let english = KeyLayout.keys(width: w, page: .letters, upper: false, globe: true, bar: KeyLayout.englishPunctuation)
-        XCTAssertTrue(english.contains { $0.action == .punct(".") })
-        XCTAssertFalse(english.contains { $0.action == .punct("។") })
+        XCTAssertFalse(up.contains { $0.action == .char("q") })
     }
 
-    func testClipboardButtonSitsBeforeTheSlotOnBothLayoutsAndTheBarStillFits() {
-        for (bar, khmer) in [(KeyLayout.punctuation, false), (KeyLayout.englishPunctuation, false), (KeyLayout.khmerPunctuation, true)] {
-            let ks = KeyLayout.keys(width: w, page: .letters, upper: false, globe: true, bar: bar, khmer: khmer, clipboard: true)
-            let strip = ks.filter { $0.rect.minY < KeyLayout.rowsTop }.sorted { $0.rect.minX < $1.rect.minX }
-            XCTAssertEqual(strip.suffix(2).map(\.action), [.clipboard, .slot])
-            XCTAssertEqual(strip.first?.rect.minX ?? 0, KeyLayout.margin, accuracy: 0.01)
-            XCTAssertEqual(strip.count, bar.count + 2)
-            for (a, b) in zip(strip, strip.dropFirst()) { XCTAssertEqual(b.rect.minX - a.rect.maxX, KeyLayout.gap, accuracy: 0.01) }
+    func testNoModeKeySlotOrPunctuationBar() {
+        for khmer in [false, true] {
+            let ks = KeyLayout.keys(width: w, page: .letters, upper: false, globe: true, khmer: khmer)
+            XCTAssertFalse(ks.contains { $0.action == .globe && $0.rect.minY < KeyLayout.rowsTop })
+            let actions = ks.map(\.action)
+            XCTAssertFalse(actions.contains(.dismiss))
+            XCTAssertTrue(actions.contains(.space))
+            XCTAssertTrue(actions.contains(.returnKey))
+            // The old punctuation row sat above the letter keys. The Khmer layout may still type those marks as letters.
+            XCTAssertFalse(ks.contains {
+                guard case .char(let s) = $0.action else { return false }
+                return KeyLayout.khmerPunctuation.contains(s) && $0.rect.minY < KeyLayout.rowsTop
+            })
+            if !khmer {
+                XCTAssertFalse(ks.contains { if case .char(let s) = $0.action { KeyLayout.khmerPunctuation.contains(s) } else { false } })
+            }
         }
-    }
-
-    func testNoClipboardButtonByDefaultOrWhenTheBarIsEmpty() {  // empty bar: composing or the English word bar
-        let off = KeyLayout.keys(width: w, page: .letters, upper: false, globe: true, bar: KeyLayout.punctuation)
-        XCTAssertFalse(off.contains { $0.action == .clipboard })
-        let hidden = KeyLayout.keys(width: w, page: .letters, upper: false, globe: true, bar: [], clipboard: true)
-        XCTAssertFalse(hidden.contains { $0.action == .clipboard })
     }
 
     func testKhmerLayoutHasFourRowsOfTwelveNoModeKeyAndFitsItsHeight() {
-        let ks = KeyLayout.keys(width: w, page: .letters, upper: false, globe: true, bar: KeyLayout.khmerPunctuation, khmer: true)
+        let ks = KeyLayout.keys(width: w, page: .letters, upper: false, globe: true, khmer: true)
         let rows = Dictionary(grouping: ks.filter { $0.rect.minY >= KeyLayout.rowsTop }, by: \.rect.minY).sorted { $0.key < $1.key }
-        XCTAssertEqual(rows.map(\.value.count), [12, 12, 12, 12, 5])  // page, emoji, globe, space, return
+        XCTAssertEqual(rows.map(\.value.count), [12, 12, 12, 12, 5])  // page, globe, emoji, space, return
         XCTAssertEqual(rows[3].value.first?.action, .shift)
         XCTAssertEqual(rows[3].value.last?.action, .backspace)
         XCTAssertEqual(rows[0].value.map(\.action), KhmerKeys.base[0].map { .char($0) })
-        XCTAssertFalse(ks.contains { $0.action == .mode })
-        XCTAssertEqual(ks.filter { if case .punct = $0.action { true } else { false } }.count, 8)
-        XCTAssertEqual(ks.first { $0.action == .slot }?.rect.maxX ?? 0, w - KeyLayout.margin, accuracy: 0.01)
         XCTAssertEqual(ks.map(\.rect.maxX).max()!, w - KeyLayout.margin, accuracy: 0.01)
         XCTAssertLessThanOrEqual(ks.map(\.rect.maxY).max()!, KeyLayout.khmerHeight)
         XCTAssertGreaterThan(ks.map(\.rect.maxY).max()!, KeyLayout.height)
     }
 
-    func testEmojiKeyFollowsPageOnBothLayoutsAndSpaceStaysUsable() {
+    func testBottomRowDropsTheEmojiKeyWhenThereIsNoGlobe() {
         for khmer in [false, true] {
             for globe in [false, true] {
-                let ks = KeyLayout.keys(width: 375, page: .letters, upper: false, globe: globe, bar: [], khmer: khmer)
+                let ks = KeyLayout.keys(width: 375, page: .letters, upper: false, globe: globe, khmer: khmer)
                 let row = ks.filter { $0.rect.minY == ks.map(\.rect.minY).max()! }.sorted { $0.rect.minX < $1.rect.minX }
-                XCTAssertEqual(row.prefix(2).map(\.action), [.page, .emoji])
-                XCTAssertEqual(row.map(\.action), [.page, .emoji] + (globe ? [.globe] : []) + (khmer ? [] : [.mode]) + [.space, .returnKey])
+                XCTAssertEqual(row.first?.action, .page)
+                let expected: [KeyAction] = globe ? [.page, .globe, .emoji, .space, .returnKey] : [.page, .space, .returnKey]
+                XCTAssertEqual(row.map(\.action), expected)
                 for (a, b) in zip(row, row.dropFirst()) { XCTAssertLessThan(a.rect.maxX, b.rect.minX) }
                 XCTAssertGreaterThanOrEqual(row.first { $0.action == .space }!.rect.width, 100)
             }
         }
+        let wide = KeyLayout.keys(width: 390, page: .letters, upper: false, globe: false)
+        let page = wide.filter { $0.action == .page }.max { $0.rect.minY < $1.rect.minY }!
+        XCTAssertEqual(page.rect.width, 89.75, accuracy: 0.15)
+        XCTAssertFalse(wide.contains { $0.action == .emoji })
+        let land = KeyLayout.keys(width: 844, page: .letters, upper: false, globe: false, metrics: .phoneLandscape)
+        XCTAssertFalse(land.contains { $0.action == .emoji })
+        XCTAssertFalse(land.contains { $0.action == .globe })
+        let withGlobe = KeyLayout.keys(width: 844, page: .letters, upper: false, globe: true, metrics: .phoneLandscape)
+        XCTAssertTrue(withGlobe.contains { $0.action == .globe })
+        XCTAssertTrue(withGlobe.contains { $0.action == .emoji })
     }
 
     func testKhmerShiftShowsTheShiftLayerInTheSameShape() {
         XCTAssertEqual(KhmerKeys.shift.map(\.count), KhmerKeys.base.map(\.count))
-        let ks = KeyLayout.keys(width: w, page: .letters, upper: true, globe: true, bar: [], khmer: true)
+        let ks = KeyLayout.keys(width: w, page: .letters, upper: true, globe: true, khmer: true)
         let rows = Dictionary(grouping: ks, by: \.rect.minY).sorted { $0.key < $1.key }
         XCTAssertEqual(rows.map(\.value.count), [12, 12, 12, 12, 5])
         for i in 0..<4 {
@@ -145,21 +151,19 @@ final class KeyLayoutTests: XCTestCase {
     }
 
     func testOnlyKhmerLettersHaveLongPress() {
-        let base = KeyLayout.keys(width: w, page: .letters, upper: false, globe: true, bar: [], khmer: true)
-        let shift = KeyLayout.keys(width: w, page: .letters, upper: true, globe: true, bar: [], khmer: true)
+        let base = KeyLayout.keys(width: w, page: .letters, upper: false, globe: true, khmer: true)
+        let shift = KeyLayout.keys(width: w, page: .letters, upper: true, globe: true, khmer: true)
         XCTAssertEqual(key(.char("ឪ"), in: base).longPress, ["ឧ", "ឱ", "ឳ", "ឩ", "ឨ"])
         XCTAssertEqual(key(.char("!"), in: shift).longPress, ["\u{200D}"])
         XCTAssertEqual(key(.char("ក"), in: base).longPress, [])
-        for page in [KeyPage.letters, .numbers, .symbols] {  // Sing pages have ( ) ! % too
-            XCTAssertTrue(KeyLayout.keys(width: w, page: page, upper: false, globe: true, bar: []).allSatisfy(\.longPress.isEmpty))
-        }
-        let khmerNumbers = KeyLayout.keys(width: w, page: .numbers, upper: false, globe: true, bar: [], khmer: true)
-        XCTAssertTrue(khmerNumbers.allSatisfy(\.longPress.isEmpty))
+        let sing = KeyLayout.keys(width: w, page: .letters, upper: false, globe: true)
+        XCTAssertEqual(key(.char("e"), in: sing).longPress, ["è", "é", "ê", "ë", "ē", "ė", "ę"])
+        XCTAssertEqual(key(.char("E"), in: KeyLayout.keys(width: w, page: .letters, upper: true, globe: false)).longPress.first, "È")
     }
 
     func testPanelRunsFromTheKeyTowardTheWiderSideAndStaysInside() {
         for upper in [false, true] {
-            let ks = KeyLayout.keys(width: w, page: .letters, upper: upper, globe: true, bar: [], khmer: true)
+            let ks = KeyLayout.keys(width: w, page: .letters, upper: upper, globe: true, khmer: true)
             for k in ks where !k.longPress.isEmpty {
                 let p = LongPressPanel(key: k, width: w)
                 XCTAssertEqual(p.options.count, k.longPress.count + 1)
@@ -170,7 +174,7 @@ final class KeyLayoutTests: XCTestCase {
                 XCTAssertEqual(p.index(at: k.rect.midX), 0, "\(k.action)")  // release without sliding: the key itself
             }
         }
-        let base = KeyLayout.keys(width: w, page: .letters, upper: false, globe: true, bar: [], khmer: true)
+        let base = KeyLayout.keys(width: w, page: .letters, upper: false, globe: true, khmer: true)
         let left = LongPressPanel(key: key(.char("១"), in: base), width: w)
         XCTAssertEqual(left.options, ["១", "1", "៱"])
         XCTAssertEqual(left.cells[0].minX, KeyLayout.margin, accuracy: 0.01)  // shifted in from the edge
@@ -195,8 +199,8 @@ final class KeyLayoutTests: XCTestCase {
         XCTAssertEqual(p.index(at: -999), 0)
         XCTAssertEqual(p.index(at: 999), 2)
         XCTAssertEqual(panel(x: 100, width: 200).cells.map(\.minX), [96, 58, 20])  // right half: leftward
-        XCTAssertEqual(panel(x: 0, width: 400).cells.map(\.minX), [6, 44, 82])  // past the left margin: shifted in
-        XCTAssertEqual(panel(x: 40, width: 150).cells.map(\.minX), [30, 68, 106])  // overhangs the right: shifted in
+        XCTAssertEqual(panel(x: 0, width: 400).cells.map(\.minX), [6.5, 44.5, 82.5])  // past the left margin: shifted in
+        XCTAssertEqual(panel(x: 40, width: 150).cells.map(\.minX), [29.5, 67.5, 105.5])  // overhangs the right: shifted in
     }
 }
 
@@ -255,21 +259,86 @@ final class KeyTouchesTests: XCTestCase {
 }
 
 extension KeyLayoutTests {
-    func testFreshClipReplacesPunctuationBeforeClipboardButtonAndSlot() {
-        let ks = KeyLayout.keys(width: w, page: .letters, upper: false, globe: true, bar: KeyLayout.punctuation, clipboard: true, fresh: true)
-        let strip = ks.filter { $0.rect.minY < KeyLayout.rowsTop }.sorted { $0.rect.minX < $1.rect.minX }
-        XCTAssertEqual(strip.map(\.action), [.fresh, .clipboard, .slot])
-        XCTAssertEqual(strip.first?.rect.minX ?? 0, KeyLayout.margin, accuracy: 0.01)
-        for (a, b) in zip(strip, strip.dropFirst()) { XCTAssertEqual(b.rect.minX - a.rect.maxX, KeyLayout.gap, accuracy: 0.01) }
-        XCTAssertEqual(strip.last?.rect.maxX ?? 0, w - KeyLayout.margin, accuracy: 0.01)
+    func assertNoOverlap(_ keys: [Key], width: CGFloat) {
+        let rows = Dictionary(grouping: keys, by: { ($0.rect.minY * 2).rounded() / 2 })
+        for row in rows.values {
+            let sorted = row.sorted { $0.rect.minX < $1.rect.minX }
+            for (a, b) in zip(sorted, sorted.dropFirst()) {
+                XCTAssertLessThanOrEqual(a.rect.maxX, b.rect.minX + 0.05, "\(a.action) overlaps \(b.action)")
+            }
+        }
+        for key in keys {
+            XCTAssertGreaterThanOrEqual(key.rect.minX, -0.05)
+            XCTAssertLessThanOrEqual(key.rect.maxX, width + 0.05)
+            XCTAssertGreaterThan(key.rect.width, 1)
+        }
     }
 
-    func testNoFreshClipWithoutClipboardButtonOrOnAnEmptyBar() {
-        let noButton = KeyLayout.keys(width: w, page: .letters, upper: false, globe: true, bar: KeyLayout.punctuation, fresh: true)
-        XCTAssertFalse(noButton.contains { $0.action == .fresh })
-        XCTAssertTrue(noButton.contains { $0.action == .punct(KeyLayout.punctuation[0]) })
-        let empty = KeyLayout.keys(width: w, page: .letters, upper: false, globe: true, bar: [], clipboard: true, fresh: true)
-        XCTAssertFalse(empty.contains { $0.action == .fresh })
+    func testKhmerPunctuationIsOnBothSymbolPagesAndThePeriodKey() {
+        for page in [KeyPage.numbers, .symbols] {
+            let ks = KeyLayout.keys(width: w, page: page, upper: false, globe: false)
+            for mark in KeyLayout.khmerPunctuation {
+                XCTAssertNotNil(ks.first { $0.action == .char(mark) }, "\(mark) on \(page)")
+            }
+            XCTAssertEqual(key(.char("."), in: ks).longPress, ["…", "។", "៕", "ៗ", "៖"])
+        }
+        let numbers = KeyLayout.keys(width: w, page: .numbers, upper: false, globe: false)
+        XCTAssertEqual(key(.char("ៗ"), in: numbers).longPress, ["@"])
+        XCTAssertEqual(key(.char("។"), in: numbers).longPress, ["$", "€", "¢"])
+    }
+
+    func testEmailUrlAndPadsKeepAUsableBottomRow() {
+        let email = KeyLayout.keys(width: w, page: .letters, upper: false, globe: true, form: .email)
+        XCTAssertTrue(email.contains { $0.action == .char("@") })
+        XCTAssertTrue(email.contains { $0.action == .char(".") })
+        XCTAssertGreaterThanOrEqual(key(.space, in: email).rect.width, 60)
+        assertNoOverlap(email, width: w)
+
+        let url = KeyLayout.keys(width: w, page: .letters, upper: false, globe: false, form: .url)
+        XCTAssertTrue(url.contains { $0.action == .char(".com") })
+        XCTAssertTrue(url.contains { $0.action == .char("/") })
+        XCTAssertGreaterThanOrEqual(key(.space, in: url).rect.width, 60)
+        assertNoOverlap(url, width: w)
+
+        let search = KeyLayout.keys(width: w, page: .letters, upper: false, globe: true, form: .webSearch)
+        XCTAssertTrue(search.contains { $0.action == .char(".") })
+        XCTAssertGreaterThanOrEqual(key(.space, in: search).rect.width, 60)
+        assertNoOverlap(search, width: w)
+
+        for form in [KeyForm.numberPad, .decimalPad, .phonePad] {
+            let pad = KeyLayout.keys(width: w, page: .letters, upper: false, globe: false, form: form)
+            XCTAssertTrue(pad.contains { $0.action == .char("5") })
+            XCTAssertTrue(pad.contains { $0.action == .backspace })
+            XCTAssertFalse(pad.contains { $0.action == .returnKey })
+            assertNoOverlap(pad, width: w)
+            XCTAssertLessThanOrEqual(pad.map(\.rect.maxY).max()!, KeyLayout.height + 0.01)
+        }
+        XCTAssertTrue(KeyLayout.keys(width: w, page: .letters, upper: false, globe: false, form: .phonePad).contains { $0.action == .char("#") })
+        XCTAssertTrue(KeyLayout.keys(width: w, page: .letters, upper: false, globe: false, form: .decimalPad).contains { $0.action == .char(".") })
+    }
+
+    func testLandscapeAndPadDoNotOverlap() {
+        let land = KeyMetrics.phoneLandscape
+        let ks = KeyLayout.keys(width: 844, page: .letters, upper: false, globe: true, metrics: land)
+        assertNoOverlap(ks, width: 844)
+        XCTAssertEqual(ks.map(\.rect.maxY).max()!, land.strip + 3 * (land.keyHeight + land.rowGap) + land.keyHeight, accuracy: 0.05)
+        XCTAssertLessThanOrEqual(ks.map(\.rect.maxY).max()!, land.height(extraRow: false))
+
+        let pad = KeyMetrics.pad(short: 834, landscape: false, floating: false)
+        let ipad = KeyLayout.keys(width: 834, page: .letters, upper: false, globe: true, metrics: pad)
+        assertNoOverlap(ipad, width: 834)
+        XCTAssertTrue(ipad.contains { $0.action == .dismiss })
+        XCTAssertGreaterThanOrEqual(key(.space, in: ipad).rect.width, 80)
+    }
+
+    func testPhoneMetricsMatchTheMeasuredHeights() {
+        XCTAssertEqual(KeyMetrics.phone.height(extraRow: false), 259, accuracy: 0.01)
+        XCTAssertEqual(KeyMetrics.phoneLarge.height(extraRow: false), 269, accuracy: 0.01)
+        XCTAssertEqual(KeyMetrics.phoneLandscape.height(extraRow: false), 187.333, accuracy: 0.01)
+        XCTAssertEqual(KeyMetrics.resolve(width: 390, screen: CGSize(width: 390, height: 844), pad: false, compact: false).keyHeight, 43)
+        XCTAssertEqual(KeyMetrics.resolve(width: 430, screen: CGSize(width: 430, height: 932), pad: false, compact: false).keyHeight, 45)
+        XCTAssertEqual(KeyMetrics.resolve(width: 844, screen: CGSize(width: 390, height: 844), pad: false, compact: true).keyHeight, 82.0 / 3, accuracy: 0.01)
+        XCTAssertTrue(KeyMetrics.resolve(width: 320, screen: CGSize(width: 834, height: 1194), pad: true, compact: false).keyHeight < 40)
     }
 
     func testTrackpadStepsPerClusterAndLineCarryingRemainders() {

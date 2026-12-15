@@ -2,6 +2,13 @@ import SwiftUI
 
 @main
 struct KhmerSwiftApp: App {
+    init() {
+        // UI tests open the home screen directly. The flag is the onboarded default.
+        if ProcessInfo.processInfo.arguments.contains("-onboarded") {
+            UserDefaults.standard.set(true, forKey: "onboarded")
+        }
+    }
+
     var body: some Scene {
         WindowGroup { RootView() }
     }
@@ -119,6 +126,8 @@ private struct Copy {
     let clipDetail: String
     let hapticTitle: String
     let hapticLevels: [String]
+    let periodTitle: String
+    let periodDetail: String
     let aboutTitle: String
     let about: String
     let openSettings: String
@@ -131,7 +140,7 @@ private struct Copy {
     let welcome: String
     let addKeyboard: String
     let tryDetail: String
-    /// Onboarding tour pages, in order: type, suggestions, layout, english, number.
+    /// Onboarding tour pages, in order: type, suggestions, layout, english.
     let tour: [(title: String, detail: String)]
     let next: String
     let start: String
@@ -151,6 +160,8 @@ private struct Copy {
         clipDetail: "ចងចាំអ្វីដែលអ្នកចម្លង។ បិទវា នឹងលុបចោលទាំងអស់។",
         hapticTitle: "ញ័រពេលចុច",
         hapticLevels: ["បិទ", "ស្រាល", "មធ្យម", "ខ្លាំង"],
+        periodTitle: "ចុចដកឃ្លាពីរដង ដាក់ចំណុច",
+        periodDetail: "ចុចដកឃ្លាពីរដងជាប់គ្នា ប្រែជាចំណុច និងដកឃ្លា។",
         aboutTitle: "ទូរស័ព្ទរបស់អ្នក ទិន្នន័យរបស់អ្នក",
         about: "Full Access សម្រាប់តែការញ័រ សំឡេងចុច និងប្រវត្តិចម្លងប៉ុណ្ណោះ។ KhmerSwift មិនប្រើអ៊ីនធឺណិតទេ ហើយអ្វីដែលអ្នកវាយ មិនចេញពីទូរស័ព្ទរបស់អ្នកឡើយ។ ក្តារចុចនៅតែដំណើរការពេញលេញ ទោះបីអ្នកមិនបើកក៏ដោយ។",
         openSettings: "បើក Settings",
@@ -165,9 +176,9 @@ private struct Copy {
         tryDetail: "ចុចក្នុងប្រអប់ខាងក្រោម ហើយវាយ knhom tov។ បើមិនឃើញ KhmerSwift សូមចុចជាប់គ្រាប់ចុចរូបផែនដី។",
         tour: [
             ("វាយដូចពេលឆាត", "វាយ knhom tov ជាអក្សរឡាតាំង ហើយចុចពាក្យដែលរំលេច ដើម្បីបានជា ខ្ញុំទៅ។"),
-            ("មើលជម្រើសទាំងអស់", "ចុចលេខ ដើម្បីបើកបញ្ជី ហើយជ្រើសពាក្យដែលអ្នកចង់បាន។"),
-            ("វាយអក្សរខ្មែរផ្ទាល់", "ចុច កខគ ដើម្បីបើកក្ដារចុចខ្មែរ។ ចុច abc ដើម្បីត្រឡប់វិញ។"),
-            ("ប្ដូរទៅអង់គ្លេស", "ចុចគ្រាប់ ខ ដើម្បីវាយអង់គ្លេសធម្មតា។ ចុចម្ដងទៀត ដើម្បីត្រឡប់មកខ្មែរ។"),
+            ("មើលពាក្យដែលស្នើ", "ពាក្យខ្មែរបង្ហាញនៅលើរបារខាងលើគ្រាប់ចុច។ ចុចពាក្យដើម្បីដាក់វា។"),
+            ("វាយអក្សរខ្មែរផ្ទាល់", "ចុច ក នៅខាងឆ្វេងរបារ ដើម្បីបើកក្ដារចុចខ្មែរ។ ចុចម្ដងទៀត ដើម្បីត្រឡប់វិញ។"),
+            ("ប្ដូរទៅអង់គ្លេស", "ចុច EN នៅខាងឆ្វេងរបារ ដើម្បីវាយអង់គ្លេស។ ចុចម្ដងទៀត ដើម្បីត្រឡប់មកខ្មែរ។"),
         ],
         next: "បន្ទាប់",
         start: "ចាប់ផ្តើម",
@@ -187,6 +198,8 @@ private struct Copy {
         clipDetail: "Keeps what you copy. Turning it off clears it.",
         hapticTitle: "Haptic feedback",
         hapticLevels: ["Off", "Light", "Medium", "Strong"],
+        periodTitle: "Double-space period",
+        periodDetail: "Two spaces in a row become a period and a space.",
         aboutTitle: "Your phone, your words",
         about: "Full Access is only for haptics, key clicks and clipboard history. KhmerSwift has no internet access, and nothing you type leaves your phone. The keyboard works fully without it.",
         openSettings: "Open Settings",
@@ -201,9 +214,9 @@ private struct Copy {
         tryDetail: "Tap the box below and type knhom tov. If you don't see KhmerSwift, hold the globe key.",
         tour: [
             ("Type like you chat", "Type knhom tov in Latin letters, then tap the highlighted word to get ខ្ញុំទៅ."),
-            ("See every suggestion", "Tap the number to open the list, then pick the one you want."),
-            ("Type Khmer letters directly", "Tap កខគ for the Khmer letter keyboard. Tap abc to come back."),
-            ("Switch to English", "Tap the ខ key to type plain English. Tap it again to go back to Khmer."),
+            ("See the suggestions", "Khmer words sit in the bar above the keys. Tap one to insert it."),
+            ("Type Khmer letters directly", "Tap ក at the left of the bar for the Khmer letter keyboard. Tap it again to come back."),
+            ("Switch to English", "Tap EN at the left of the bar to type plain English. Tap it again to go back to Khmer."),
         ],
         next: "Next",
         start: "Start",
@@ -217,6 +230,8 @@ struct SetupView: View {
     /// Shared with the Keyboard (settings only, same key as TyperCore's ClipSettings); on unless turned off.
     @AppStorage("clipboardHistory", store: UserDefaults(suiteName: "group.com.hok.khmerswift")) private var clipOn = true
     @AppStorage("haptic", store: UserDefaults(suiteName: "group.com.hok.khmerswift")) private var haptic = 2  // 0 off ... 3 strong; the keyboard reads it
+    /// Shared with the keyboard. On unless turned off. The keyboard can read it only with Full Access.
+    @AppStorage("periodShortcut", store: UserDefaults(suiteName: "group.com.hok.khmerswift")) private var periodOn = true
     @State private var sheet: HomeSheet?
     /// Khmer stacks vowels and subscripts above and below the line, so wrapped Khmer needs more air.
     private var lineGap: CGFloat { khmer ? 7 : 2 }
@@ -335,7 +350,7 @@ struct SetupView: View {
         .buttonStyle(.plain)
     }
 
-    /// Clipboard history and haptics, one card.
+    /// Clipboard history, the double-space period, and haptics, one card.
     private func preferences(_ copy: Copy) -> some View {
         section(copy.preferences) {
             VStack(spacing: 0) {
@@ -343,6 +358,16 @@ struct SetupView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(copy.clipTitle).font(.system(size: 17)).foregroundColor(Home.ink)
                         Text(copy.clipDetail).font(.system(size: 13)).foregroundColor(Home.secondary)
+                    }
+                }
+                .toggleStyle(InkToggleStyle())
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+                hairline(inset: 16)
+                Toggle(isOn: $periodOn) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(copy.periodTitle).font(.system(size: 17)).foregroundColor(Home.ink)
+                        Text(copy.periodDetail).font(.system(size: 13)).foregroundColor(Home.secondary)
                     }
                 }
                 .toggleStyle(InkToggleStyle())
@@ -419,6 +444,7 @@ struct SetupView: View {
                         .font(.system(size: 20))
                         .foregroundColor(Home.ink)
                         .lineLimit(2...5)
+                        .accessibilityIdentifier("try-field")
                         .focused($typing)
                         .tint(Home.ink)
                         .accessibilityLabel(copy.tryHere)
@@ -676,6 +702,7 @@ private struct OnboardingView: View {
             Text(copy.tryDetail).font(.system(size: 15)).foregroundColor(.muted).lineSpacing(lineGap)
             TextField(copy.tryHere, text: $text, axis: .vertical)
                 .font(.system(size: 20)).lineLimit(2...5)
+                .accessibilityIdentifier("try-field")
                 .focused($typing)
                 .tint(.ink)
                 .padding(16)

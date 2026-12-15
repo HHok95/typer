@@ -1,0 +1,131 @@
+name: ios-keyboard-shots
+
+# Opt-in screenshots of the system keyboard and KhmerSwift. Does not change ci.yml.
+# Runs on a pull request that touches ios/, or when started by hand.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "ios/**"
+      - ".github/workflows/ios-keyboard-shots.yml"
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  # ci also asks for the scarce macOS runners. Queueing at the same moment gets this job
+  # cancelled after 15 minutes with no machine. Wait until that workflow is finished.
+  hold:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Leave the macOS runners to ci
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          sha="${{ github.event.pull_request.head.sha }}"
+          for i in $(seq 1 70); do
+            if ! pending=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs?head_sha=${sha}&per_page=30" \
+                --jq '[.workflow_runs[] | select(.name=="ci" and (.status=="queued" or .status=="in_progress" or .status=="pending" or .status=="waiting" or .status=="requested"))] | length' 2>/dev/null); then
+              echo "cannot read ci status; waiting 8 minutes"
+              sleep 480
+              exit 0
+            fi
+            echo "open ci runs: ${pending} (try ${i})"
+            if [ "$pending" = "0" ] && [ "$i" -ge 3 ]; then
+              exit 0
+            fi
+            sleep 20
+          done
+          echo "ci still open; starting screenshots anyway"
+
+  shots:
+    needs: hold
+    if: always() && (needs.hold.result == 'success' || needs.hold.result == 'skipped')
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: |
+            engine -> target
+      - run: rustup target add aarch64-apple-ios aarch64-apple-ios-sim
+      - run: sh ios/build.sh
+      - run: brew install xcodegen
+      - run: cd ios && xcodegen generate
+      - name: Render keyboards
+        run: |
+          set -euo pipefail
+          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool NO
+          xcrun simctl shutdown all || true
+          DEST=$(python3 - <<'PY'
+          import re, subprocess, sys
+          out = subprocess.check_output(
+              ["xcodebuild", "-project", "ios/KhmerSwift.xcodeproj", "-scheme", "KhmerSwift", "-showdestinations"],
+              stderr=subprocess.STDOUT, text=True)
+          ids = re.findall(r"platform:iOS Simulator,.*?id:([^,]+),.*?name:(iPhone[^}]+)", out)
+          plain = [(i, n.strip()) for i, n in ids if not any(x in n for x in ("Pro", "Plus", "Max", "SE", "mini"))]
+          pick = plain or [(i, n.strip()) for i, n in ids]
+          if not pick:
+              sys.stderr.write(out)
+              sys.exit("no iPhone simulator")
+          print(pick[0][0])
+          PY
+          )
+          echo "simulator $DEST"
+          mkdir -p build/keyboard-shots
+          xcrun simctl boot "$DEST" || true
+          xcrun simctl bootstatus "$DEST" -b
+          run_one() {
+            local name="$1"
+            shift
+            xcrun simctl ui "$DEST" appearance "$name" || true
+            # xcodebuild can boot the simulator again. Keep the appearance applied while the test runs.
+            ( while true; do xcrun simctl ui "$DEST" appearance "$name" >/dev/null 2>&1 || true; sleep 2; done ) &
+            local hold=$!
+            disown "$hold" || true
+            rm -rf "build/shots-${name}.xcresult"
+            set +e
+            xcodebuild test \
+              -project ios/KhmerSwift.xcodeproj \
+              -scheme KhmerSwift \
+              -destination "id=$DEST" \
+              -resultBundlePath "build/shots-${name}.xcresult" \
+              CODE_SIGNING_ALLOWED=NO \
+              "$@"
+            local code=$?
+            set -e
+            kill "$hold" 2>/dev/null || true
+            wait "$hold" 2>/dev/null || true
+            if ! xcrun xcresulttool export attachments --path "build/shots-${name}.xcresult" --output-path build/keyboard-shots; then
+              echo "xcresulttool export attachments failed; copying PNG payloads"
+              find "build/shots-${name}.xcresult" -type f -print0 | while IFS= read -r -d '' f; do
+                if file -b "$f" | grep -q 'PNG image'; then
+                  cp "$f" "build/keyboard-shots/$(basename "$f").png"
+                fi
+              done
+            fi
+            echo "$code" > "build/shots-${name}.code"
+          }
+          run_one light \
+            -only-testing:KhmerSwiftShots \
+            -only-testing:KhmerSwiftSystemShots/SystemKeyboardShotTests/testSystemKeyboardLight
+          run_one dark \
+            -only-testing:KhmerSwiftSystemShots/SystemKeyboardShotTests/testSystemKeyboardDark
+          light_code=$(cat build/shots-light.code)
+          dark_code=$(cat build/shots-dark.code)
+          find build/keyboard-shots -type f -print
+          if [ "$light_code" -ne 0 ]; then exit "$light_code"; fi
+          exit "$dark_code"
+      - if: always()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: ios-keyboard-shots
+          retention-days: 14
+          path: |
+            build/keyboard-shots
+            build/shots-light.xcresult
+            build/shots-dark.xcresult
+          if-no-files-found: warn

@@ -14,12 +14,17 @@ final class TouchLayer: UIView {
     var cursorModeEnded: () -> Void = {}
     var canTrackpad: () -> Bool = { false }  // false while a Phrase is being composed
     var moveCursor: (_ clusters: Int, _ lines: Int) -> Void = { _, _ in }
+    /// Held delete, once it has sped up from characters to words.
+    var wordDelete: () -> Void = {}
+    /// Globe held long enough to show the system's keyboard list.
+    var globeHold: (UIView, UIEvent?) -> Void = { _, _ in }
 
     private var tracker = KeyTouches<ObjectIdentifier>()
     private var repeater: Task<Void, Never>?
     private var hold: (id: ObjectIdentifier, timer: DispatchWorkItem)?
     private var pad: (id: ObjectIdentifier, pad: Trackpad, time: TimeInterval)?  // the space touch that became the trackpad
     private var panel: (id: ObjectIdentifier, panel: LongPressPanel, selected: Int)?
+    private var lastEvent: UIEvent?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -45,13 +50,14 @@ final class TouchLayer: UIView {
     private func key(_ t: UITouch) -> Key? { KeyLayout.hit(t.location(in: self), in: keys(bounds.width)) }
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+        lastEvent = event
         for t in touches.sorted(by: { $0.timestamp < $1.timestamp }) {
             if pad != nil { continue }  // the trackpad owns the keyboard until its finger lifts
             closePanel(typing: true)  // like rollover: a new touch finishes the open panel
             hold?.timer.cancel(); hold = nil
             guard let k = key(t) else { continue }
             run(tracker.down(ObjectIdentifier(t), k))
-            if !k.longPress.isEmpty || k.action == .space && canTrackpad() { startHold(t, k) }
+            if !k.longPress.isEmpty || k.action == .space && canTrackpad() || k.action == .globe { startHold(t, k) }
         }
         pressedChanged(tracker.pressed)
     }
@@ -90,7 +96,7 @@ final class TouchLayer: UIView {
 
     private func reset() {
         repeater?.cancel()
-        hold?.timer.cancel(); hold = nil; endPad()
+        hold?.timer.cancel(); hold = nil; endPad(); lastEvent = nil
         tracker = KeyTouches()
         closePanel(typing: false)
         pressedChanged([])
@@ -104,6 +110,12 @@ final class TouchLayer: UIView {
             guard let self, let t, hold?.id == id,
                   key.rect.insetBy(dx: -12, dy: -12).contains(t.location(in: self)) else { return }
             hold = nil
+            if key.action == .globe {
+                _ = tracker.cancel(id)
+                pressedChanged(tracker.pressed)
+                globeHold(self, lastEvent)
+                return
+            }
             if key.action == .space {
                 guard canTrackpad() else { return }
                 pad = (id, Trackpad(at: t.location(in: self)), t.timestamp)
@@ -120,7 +132,8 @@ final class TouchLayer: UIView {
             panelChanged(p, 0)
         }
         hold = (id, timer)
-        DispatchQueue.main.asyncAfter(deadline: .now() + (key.action == .space ? Trackpad.holdTime : 0.3), execute: timer)
+        let delay: TimeInterval = key.action == .space ? Trackpad.holdTime : key.action == .globe ? 0.5 : 0.3
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: timer)
     }
 
     private func endPad() {
@@ -147,10 +160,13 @@ final class TouchLayer: UIView {
             case .fire(let a): fire(a)
             case .startRepeat:
                 repeater = Task { @MainActor [weak self] in
-                    try? await Task.sleep(nanoseconds: 400_000_000)
+                    try? await Task.sleep(nanoseconds: DeletePace.initialDelay)
+                    var tick = 0
                     while !Task.isCancelled {
-                        self?.fire(.backspace)
-                        try? await Task.sleep(nanoseconds: 80_000_000)
+                        let pace = DeletePace.pace(tick: tick)
+                        if pace.deletesWord { self?.wordDelete() } else { self?.fire(.backspace) }
+                        try? await Task.sleep(nanoseconds: pace.nanoseconds)
+                        tick += 1
                     }
                 }
             case .stopRepeat: repeater?.cancel()

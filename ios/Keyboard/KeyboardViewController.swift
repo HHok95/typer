@@ -22,8 +22,6 @@ final class KeyboardModel: ObservableObject {
     @Published var suggestions: [String] = []
     /// English mode: the word before the caret, then up to two iOS completions or fixes for it; empty hides them.
     @Published var englishWords: [String] = []
-    /// The all-Suggestions panel is open in place of the keys.
-    @Published var showAll = false
     /// The Emoji panel is open in place of the keys; `emojiSections` is what it shows, fixed while open.
     @Published var showEmoji = false
     var emojiSections: [EmojiSection] = []
@@ -54,31 +52,21 @@ final class KeyboardModel: ObservableObject {
     @Published var layout = Composer.Layout.sing
     @Published var layoutForced = false  // password, email, number: Sing only
     @Published var canToggle = true
+    /// The ក button: Sing <-> Khmer letters. False while a phrase is open or the field forces Sing.
+    @Published var canSwitch = true
+    @Published var form = KeyForm.text
+    @Published var metrics = KeyMetrics.phone
+    /// Idle hint in the suggestion bar. Nil once the user has typed, or once the hint has been retired.
+    @Published var hint: String?
     @Published var returnLabel = "return"
-    /// The coach mark showing now (see Tip); done ones never come back. The App's language setting is not readable here: Khmer.
-    @Published var tip: Tip? { didSet { if (tip == nil) != (oldValue == nil) { tipShownChanged?() } } }
-    var tipShownChanged: (() -> Void)?
-    /// A showing tip gets its own strip on top: the keyboard grows by it, so the bubble never covers a key.
-    static let tipStrip: CGFloat = 44
-    var tipInset: CGFloat { tip == nil ? 0 : Self.tipStrip }
-    private var tipsDone = Tip.loadDone()
+    @Published var returnEnabled = true
     // the app's language, readable only with Full Access; Khmer otherwise
     let tipKhmer = UserDefaults(suiteName: "group.com.hok.khmerswift")?.object(forKey: "khmer") as? Bool ?? true
-    func tipDone(_ t: Tip) {
-        guard tipsDone.insert(t).inserted else { return }
-        t.markDone()
-        if tip == t { tip = nil }
-    }
-    func updateTip(_ c: Tip.Context) {
-        let next = Tip.current(done: tipsDone, c)
-        if next != tip { tip = next }
-    }
     @Published var returnProminent = false
     var autoCap = AutoCap.Kind.sentences
     /// The user set shift by hand since the last key; auto-cap leaves it alone until a key is typed.
     var shiftChosen = false
     private var lastShiftTap = Date.distantPast
-    private var slotShown = "កខគ", slotSince = Date.distantPast
 
     /// Keys currently held down, for the highlight and pop-up preview.
     @Published var pressed: [Key] = []
@@ -89,43 +77,35 @@ final class KeyboardModel: ObservableObject {
     enum Shift { case off, once, lock }
     typealias Page = KeyPage
 
-    /// The one layout both the drawn keys and the touch layer use; empty while the all-Suggestions panel replaces the keys.
+    /// The one layout both the drawn keys and the touch layer use. Empty while a panel replaces the keys.
     func keys(width: CGFloat) -> [Key] {
         if emojiSearching { return searchKeys(width: width) }
-        if showEmoji || showAll && !typed.isEmpty { return [] }
-        let bar = !typed.isEmpty || !englishWords.isEmpty ? []
-            : layout == .khmer ? KeyLayout.khmerPunctuation : mode == "EN" ? KeyLayout.englishPunctuation : KeyLayout.punctuation
-        let all = KeyLayout.keys(width: width, page: page, upper: shift != .off, globe: needsGlobe, bar: bar,
-                                 khmer: layout == .khmer, clipboard: clipboardAllowed, fresh: fresh != nil || freshPending)
-        return showClipboard ? all.filter { $0.rect.minY < KeyLayout.rowsTop } : all  // the panel replaces the keys, the strip stays
+        if showEmoji || showClipboard { return [] }
+        return KeyLayout.keys(width: width, page: page, upper: shift != .off && !form.isPad, globe: needsGlobe,
+                              khmer: layout == .khmer, form: form, metrics: metrics)
     }
 
-    /// English letters, lowercase, below the field and results row; the rows shrink so it all fits the panel's own height.
-    /// No emoji or ខ/EN key, so space grows over their place.
+    /// English letters, lowercase, below the field and results row. No emoji key, so space grows over its place.
     private func searchKeys(width: CGFloat) -> [Key] {
-        let keys = KeyLayout.keys(width: width, page: .letters, upper: false, globe: false, bar: [])
+        let m = metrics
+        let keys = KeyLayout.keys(width: width, page: .letters, upper: false, globe: false, metrics: m)
         guard let page = keys.first(where: { $0.action == .page }) else { return [] }
-        let top = KeyLayout.barTop + EmojiSearchBar.fieldHeight + 4 + EmojiSearchBar.resultsHeight + 4
-        // normal-size keys at the bottom, as on the letters page; shorter only if the panel is too short for them
-        let gap = KeyLayout.rowGap, keyHeight = min(KeyLayout.keyHeight, (height - 4 - top - 3 * gap) / 4)
+        let top = m.topClearance + EmojiSearchBar.fieldHeight + 4 + EmojiSearchBar.resultsHeight + 4
+        let gap = m.rowGap
+        let keyHeight = min(m.keyHeight, (height - 4 - top - 3 * gap) / 4)
         let keysTop = height - 4 - 4 * keyHeight - 3 * gap
-        return keys.filter { $0.action != .emoji && $0.action != .mode }.map { k in
-            let row = ((k.rect.minY - KeyLayout.rowsTop) / (KeyLayout.keyHeight + KeyLayout.rowGap)).rounded()
+        return keys.filter { $0.action != .emoji }.map { k in
+            let row = ((k.rect.minY - m.strip) / (m.keyHeight + m.rowGap)).rounded()
             var r = CGRect(x: k.rect.minX, y: keysTop + row * (keyHeight + gap), width: k.rect.width, height: keyHeight)
-            if k.action == .space { r = CGRect(x: page.rect.maxX + KeyLayout.gap, y: r.minY, width: r.maxX - page.rect.maxX - KeyLayout.gap, height: r.height) }
+            if k.action == .space { r = CGRect(x: page.rect.maxX + m.gap, y: r.minY, width: r.maxX - page.rect.maxX - m.gap, height: r.height) }
             return Key(action: k.action, rect: r)
         }
     }
 
-    /// The Khmer layout's letters take one row more; the Emoji panel (and its search) always has that height.
-    var height: CGFloat { (showEmoji || layout == .khmer && page == .letters ? KeyLayout.khmerHeight : KeyLayout.height) + tipInset }
-
-    /// The bar's rightmost slot: abc keeps the Latin while composing; idle, it switches layouts.
-    var slotLabel: String { typed.isEmpty && layout == .sing ? "កខគ" : "abc" }
-    /// Taps on the slot count 0.3 s after its label last changed: a quick double tap on abc only keeps the Latin.
-    var slotReady: Bool { Date().timeIntervalSince(slotSince) > 0.3 }
-    func slotChecked() {
-        if slotLabel != slotShown { slotShown = slotLabel; slotSince = Date() }
+    /// Khmer letters take one row more. The emoji panel and its search use that taller frame too.
+    var height: CGFloat {
+        let extra = showEmoji || emojiSearching || (layout == .khmer && page == .letters && !form.isPad)
+        return metrics.height(extraRow: extra)
     }
 
     /// Shift once; a quick second tap locks caps; tapping a lock (or a lone shift) turns it off.
@@ -153,7 +133,7 @@ private final class ClickInputView: UIInputView, UIInputViewAudioFeedback {
 final class KeyboardViewController: UIInputViewController {
     private let haptic = UIImpactFeedbackGenerator(style: .light)  // at half intensity: as soft as Apple's keyboard
     private let model = KeyboardModel()
-    private var lexicon: [String] = []  // iOS's extra words for keyboards: contact names, text replacements
+    private var lexicon: [LexiconSwap] = []  // iOS's extra words: contact names and text replacements
     private var wordsAllowed = false  // English word suggestions: plain text fields that allow autocorrection
     /// Application Support, created if needed. Complete protection is set before any file in it is created.
     private static func applicationSupportDirectory() -> URL? {
@@ -172,7 +152,10 @@ final class KeyboardViewController: UIInputViewController {
     /// The Companion app's Clipboard history switch; readable only with Full Access.
     private var clipboardOn: Bool { hasFullAccess && ClipSettings.isOn(UserDefaults(suiteName: ClipSettings.group)) }
     private var heightConstraint: NSLayoutConstraint!
-    private var contentTop: NSLayoutConstraint!  // the keys sit under the tip strip while a tip shows
+    private var hintRecord = HintRecord.load()
+    private var hintCounted = false
+    private var periodOn = true
+    private var lastKeyboardType: UIKeyboardType?
     private static var sharedEngine: Engine?
     private static let engineQueue = Scheduler.background()  // the shared engine is not thread-safe: one queue for every controller
     private lazy var composer: Composer = {
@@ -218,10 +201,15 @@ final class KeyboardViewController: UIInputViewController {
         let hosting = UIHostingController(
             rootView: KeyboardView(
                 model: model,
-                onCandidate: { [unowned self] in model.tipDone(.pick); handle(composer.candidateTapped($0)) },
+                onCandidate: { [unowned self] in handle(composer.candidateTapped($0)) },
                 onLatin: { [unowned self] in handle(composer.rawLatin()) },
                 onEnglishWord: { [unowned self] in englishWordTapped($0) },
-                onSlot: { [unowned self] in slotTapped() },
+                onEnglish: { [unowned self] in englishTapped() },
+                onKhmerScript: { [unowned self] in khmerScriptTapped() },
+                onClipboard: { [unowned self] in toggleClipboard() },
+                onPaste: { [unowned self] in
+                    if let t = model.fresh ?? readPending() { clipPicked(t) } else { updateFresh() }
+                },
                 onEmoji: { [unowned self] in emojiPicked($0) },
                 onClip: { [unowned self] in clipPicked($0) },
                 onClearClips: { [unowned self] in keyFeedback(); clipList.clearAll(); model.clips = clipList.list(now: Date()); updateFresh() },
@@ -269,6 +257,11 @@ final class KeyboardViewController: UIInputViewController {
             if v + h != 0 { t.adjustTextPosition(byCharacterOffset: v + h) }
         }
         layer.panelChanged = { [unowned self] in model.panel = $0; model.panelSelected = $1 }
+        layer.wordDelete = { [unowned self] in deleteWord() }
+        layer.globeHold = { [unowned self] view, event in
+            guard let event else { return }
+            handleInputModeList(from: view, with: event)
+        }
         view.addSubview(layer)
         NSLayoutConstraint.activate([
             layer.leadingAnchor.constraint(equalTo: view.leadingAnchor),
@@ -276,26 +269,10 @@ final class KeyboardViewController: UIInputViewController {
             layer.topAnchor.constraint(equalTo: hosting.view.topAnchor),
             layer.bottomAnchor.constraint(equalTo: view.bottomAnchor),
         ])
-        requestSupplementaryLexicon { [weak self] lex in self?.lexicon = lex.entries.map(\.documentText) }
-        contentTop = hosting.view.topAnchor.constraint(equalTo: view.topAnchor, constant: model.tipInset)
-        contentTop.isActive = true
-        let strip = UIHostingController(rootView: TipStrip(model: model))
-        strip.view.translatesAutoresizingMaskIntoConstraints = false
-        strip.view.backgroundColor = KeyStyle.trayUI
-        strip.view.isUserInteractionEnabled = false  // draws only
-        addChild(strip)
-        view.addSubview(strip.view)
-        strip.didMove(toParent: self)
-        NSLayoutConstraint.activate([
-            strip.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            strip.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            strip.view.topAnchor.constraint(equalTo: view.topAnchor),
-            strip.view.heightAnchor.constraint(equalToConstant: KeyboardModel.tipStrip),
-        ])
-        model.tipShownChanged = { [unowned self] in
-            contentTop.constant = model.tipInset
-            heightConstraint.constant = model.height
+        requestSupplementaryLexicon { [weak self] lex in
+            self?.lexicon = lex.entries.map { LexiconSwap(userInput: $0.userInput, documentText: $0.documentText) }
         }
+        hosting.view.topAnchor.constraint(equalTo: view.topAnchor).isActive = true
         heightConstraint = view.heightAnchor.constraint(equalToConstant: model.height)
         heightConstraint.priority = UILayoutPriority(999)
         heightConstraint.isActive = true
@@ -319,6 +296,7 @@ final class KeyboardViewController: UIInputViewController {
     /// iOS can drop a height change made while the keyboard was resizing or off screen: re-assert it on every layout.
     override func viewWillLayoutSubviews() {
         super.viewWillLayoutSubviews()
+        updateMetrics()
         if heightConstraint != nil, heightConstraint.constant != model.height { heightConstraint.constant = model.height }
         view.backgroundColor = KeyStyle.trayUI
         for sub in view.subviews {
@@ -332,9 +310,16 @@ final class KeyboardViewController: UIInputViewController {
         model.needsGlobe = needsInputModeSwitchKey
         if hasFullAccess { haptic.prepare() }
         readHaptic()
+        periodOn = PeriodSettings.isOn(UserDefaults(suiteName: "group.com.hok.khmerswift"))
+        applyAppearance()
         traitsChanged()
         noticeCopy()
         refresh()
+        if model.hint != nil && !hintCounted {
+            hintCounted = true
+            hintRecord.shown += 1
+            hintRecord.save()
+        }
     }
 
     override func viewWillDisappear(_ animated: Bool) {
@@ -342,6 +327,7 @@ final class KeyboardViewController: UIInputViewController {
         _ = composer.fieldEnded()
         model.showEmoji = false; model.emojiSearching = false; model.emojiQuery = ""  // reopens on the letters
         model.showClipboard = false
+        hintCounted = false
         freshTimer?.cancel()
         refresh()  // also restores the height
     }
@@ -387,29 +373,107 @@ final class KeyboardViewController: UIInputViewController {
         }
         model.clipboardAllowed = clipboardOn && t.isSecureTextEntry != true
         wordsAllowed = type == .text && t.isSecureTextEntry != true && t.autocorrectionType != .no
+        applyAppearance()
+        let kt = t.keyboardType ?? .default
+        if kt != lastKeyboardType {
+            lastKeyboardType = kt
+            switch kt {
+            case .emailAddress: model.form = .email; model.page = .letters
+            case .URL: model.form = .url; model.page = .letters
+            case .webSearch: model.form = .webSearch; model.page = .letters
+            case .numberPad, .asciiCapableNumberPad: model.form = .numberPad
+            case .decimalPad: model.form = .decimalPad
+            case .phonePad: model.form = .phonePad
+            case .numbersAndPunctuation: model.form = .text; model.page = .numbers
+            default: model.form = .text; model.page = .letters
+            }
+        }
+    }
+
+    /// Follows the field's keyboardAppearance. `.default` leaves the trait collection alone.
+    private func applyAppearance() {
+        let style: UIUserInterfaceStyle = switch textDocumentProxy.keyboardAppearance {
+        case .dark: .dark
+        case .light: .light
+        default: .unspecified
+        }
+        if overrideUserInterfaceStyle != style { overrideUserInterfaceStyle = style }
+    }
+
+    private func updateMetrics() {
+        let screen = view.window?.windowScene?.screen.bounds.size ?? UIScreen.main.bounds.size
+        let pad = traitCollection.userInterfaceIdiom == .pad
+        let compact = !pad && traitCollection.verticalSizeClass == .compact
+        let width = view.bounds.width > 1 ? view.bounds.width : (compact ? max(screen.width, screen.height) : min(screen.width, screen.height))
+        let next = KeyMetrics.resolve(width: width, screen: screen, pad: pad, compact: compact)
+        if model.metrics != next { model.metrics = next }
     }
 
     /// A key fired by the touch layer.
     private func fire(_ action: KeyAction) {
-        if model.emojiSearching { return searchKey(action) }
-        if action != .clipboard { model.showClipboard = false }  // any other key closes the panel
+        if model.emojiSearching {
+            searchKey(action)
+            heightConstraint.constant = model.height
+            return
+        }
+        model.showClipboard = false
         func type(_ c: String) { handle(composer.key(c), else: { textDocumentProxy.insertText(c) }) }
+        func backToLetters() {
+            if model.page != .letters && !model.form.isPad { model.page = .letters }
+        }
         switch action {
-        case .char(let c), .punct(let c): type(c)
-        case .space: type(" ")
+        case .char(let c):
+            if LayerReturn.toLetters(c) { backToLetters() }
+            type(c)
+        case .space:
+            if insertShortcut() {
+                backToLetters()
+                refresh(afterKey: true)
+            } else {
+                backToLetters()
+                type(" ")
+            }
         case .backspace: handle(composer.backspace(), else: { textDocumentProxy.deleteBackward() })
-        case .returnKey: handle(composer.returnKey(), else: { textDocumentProxy.insertText("\n") })
+        case .returnKey:
+            guard model.returnEnabled else { break }
+            backToLetters()
+            handle(composer.returnKey(), else: { textDocumentProxy.insertText("\n") })
         case .shift: model.shiftTapped()
         case .symbols: model.page = model.page == .numbers ? .symbols : .numbers
         case .page: model.page = model.page == .letters ? .numbers : .letters
         case .emoji: openEmoji()
-        case .clipboard: toggleClipboard()
-        case .fresh: if let t = model.fresh ?? readPending() { clipPicked(t) } else { updateFresh() }
         case .globe: advanceToNextInputMode()
-        case .mode: modeTapped()
-        case .slot: slotTapped()
+        case .dismiss: dismissKeyboard()
         }
         heightConstraint.constant = model.height
+    }
+
+    /// Double-space becomes ". ". A text-replacement shortcut is expanded, then the space is typed as well.
+    /// Neither runs while a Khmer phrase is open: that space belongs to the phrase.
+    private func insertShortcut() -> Bool {
+        guard !composer.isComposing else { return false }
+        let before = textDocumentProxy.documentContextBeforeInput
+        if periodOn && SpacePeriod.apply(before: before) {
+            textDocumentProxy.deleteBackward()
+            textDocumentProxy.insertText(". ")
+            return true
+        }
+        if let swap = LexiconReplace.match(before: before, entries: lexicon) {
+            for _ in 0..<swap.drop { textDocumentProxy.deleteBackward() }
+            textDocumentProxy.insertText(swap.insert)
+        }
+        return false
+    }
+
+    /// Held delete, once it has sped up: the last word of the phrase, or of the text before the caret.
+    private func deleteWord() {
+        if composer.layout == .khmer || !composer.isComposing {
+            let n = max(WordChop.characters(in: textDocumentProxy.documentContextBeforeInput ?? ""), 1)
+            for _ in 0..<n { textDocumentProxy.deleteBackward() }
+        } else if !composer.deleteWord() {
+            textDocumentProxy.deleteBackward()
+        }
+        refresh(afterKey: true)
     }
 
     /// While searching, keys edit the query only; return and ABC go back to the grid.
@@ -529,25 +593,37 @@ final class KeyboardViewController: UIInputViewController {
         emojiCatalog?.pick(e)
     }
 
-    /// While a Phrase is open the slot keeps the Latin; idle, it switches layouts and shows the letters.
-    private func slotTapped() {
-        guard model.slotReady else { return }
-        if composer.isComposing { return handle(composer.rawLatin()) }
-        if composer.switchLayout() {
+    /// EN in the bar. From the Khmer layout this returns to Sing and turns English on.
+    /// Turning English on retires the hint for good.
+    private func englishTapped() {
+        keyFeedback()
+        if composer.layout == .khmer {
+            guard composer.switchLayout() else { return refresh() }
             UserDefaults.standard.set(composer.chosen.rawValue, forKey: "layout")
-            model.page = .letters; model.shift = .off
-            model.tipDone(.layout)
+            model.page = .letters
+            model.shift = .off
+            if composer.mode != "EN" { _ = composer.toggleMode() }
+        } else if composer.toggleMode() {
+            if model.shift == .once { model.shift = .off }
+            model.shiftChosen = true
+        } else {
+            return refresh()
         }
-        refresh(afterKey: true)
+        if composer.mode == "EN" {
+            hintRecord.used = true
+            hintRecord.save()
+        }
+        refresh()
     }
 
-    /// Switching mode never turns shift on: the keys stay as they are until the next letter.
-    private func modeTapped() {
-        _ = composer.toggleMode()
-        model.tipDone(.mode)
-        if model.shift == .once { model.shift = .off }
-        model.shiftChosen = true
-        refresh()
+    /// ក in the bar: Sing letters <-> Khmer letters. Refused while a phrase is open.
+    private func khmerScriptTapped() {
+        keyFeedback()
+        guard composer.switchLayout() else { return refresh() }
+        UserDefaults.standard.set(composer.chosen.rawValue, forKey: "layout")
+        model.page = .letters
+        model.shift = .off
+        refresh(afterKey: true)
     }
 
     /// If the Composer declined the key, do the normal thing.
@@ -558,25 +634,35 @@ final class KeyboardViewController: UIInputViewController {
 
     private func refresh(afterKey: Bool = false) {
         let english = composer.layout == .sing && composer.mode == "EN"
-        let before = english ? textDocumentProxy.documentContextBeforeInput : nil  // only English needs it: skip the IPC read
-        model.englishWords = english && wordsAllowed ? Self.englishWords(before: before, lexicon: lexicon) : []
+        let automatic = textDocumentProxy.enablesReturnKeyAutomatically ?? false
+        let before = (english || automatic) ? textDocumentProxy.documentContextBeforeInput : nil
+        let after = automatic ? textDocumentProxy.documentContextAfterInput : nil
+        model.englishWords = english && wordsAllowed ? Self.englishWords(before: before, lexicon: lexicon.map(\.documentText)) : []
         model.typed = composer.typed
         model.suggestions = composer.suggestions
-        if composer.typed.isEmpty { model.showAll = false }
         if !model.clipboardAllowed || !composer.typed.isEmpty || !model.englishWords.isEmpty { model.showClipboard = false }
         model.mode = composer.mode
         model.layout = composer.layout
         model.layoutForced = composer.layoutForced
         model.canToggle = composer.canToggle
+        model.canSwitch = composer.canSwitchLayout
+        model.returnEnabled = ReturnGate.enabled(automatic: automatic, before: before, after: after, composing: composer.isComposing)
         if afterKey { model.shiftChosen = false }
         if model.shift != .lock && !model.shiftChosen {  // a typed key or a field change re-decides shift, like Apple's
             model.shift = composer.layout == .sing  // no auto-cap on the Khmer layout
                 && AutoCap.shouldShift(before: before, kind: model.autoCap, khmerMode: !english) ? .once : .off
         }
-        model.slotChecked()
-        let idle = !model.showEmoji && !model.emojiSearching && !model.showClipboard && !model.showAll && model.page == .letters
-        model.updateTip(Tip.Context(idle: idle, composing: !composer.typed.isEmpty, suggestions: composer.suggestions.count, sing: composer.layout == .sing))
+        refreshHint()
         heightConstraint.constant = model.height
+    }
+
+    /// The hint is plain text in the bar, only while nothing is typed and it has not been retired.
+    private func refreshHint() {
+        let offer = composer.layout == .sing && composer.mode != "EN" && composer.canToggle
+            && composer.typed.isEmpty && model.fresh == nil && !model.freshPending
+            && !model.showClipboard && !model.showEmoji && !model.emojiSearching
+            && model.englishWords.isEmpty && hintRecord.visible
+        model.hint = offer ? BarHint.text(khmer: model.tipKhmer) : nil
     }
 }
 

@@ -142,6 +142,17 @@ public final class Composer {
         return true
     }
 
+    /// Held delete, once it has sped up: drop the last word of the phrase, spaces after it included.
+    public func deleteWord() -> Bool {
+        if layout == .khmer { return false }
+        guard !passingThrough(), isComposing else { return false }
+        let n = WordChop.characters(in: typed)
+        guard n > 0 else { return false }
+        typed.removeLast(n)
+        update()
+        return true
+    }
+
     /// Khmer layout: one backspace removes one Unicode scalar, even inside a stacked cluster. Hosts differ on
     /// what deleteBackward removes (cluster or scalar), so re-read the context and restore only what's missing.
     private func khmerBackspace() -> Bool {
