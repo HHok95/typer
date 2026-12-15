@@ -7,8 +7,8 @@ final class ProxyAdapter: TextProxy {
     private let proxy: () -> UITextDocumentProxy
     init(_ proxy: @escaping () -> UITextDocumentProxy) { self.proxy = proxy }
     var documentContextBeforeInput: String? { proxy().documentContextBeforeInput }
-    func setMarkedText(_ text: String) {
-        proxy().setMarkedText(text, selectedRange: NSRange(location: (text as NSString).length, length: 0))
+    func setMarkedText(_ text: String, selectedRange: NSRange) {
+        proxy().setMarkedText(text, selectedRange: selectedRange)
     }
     func unmarkText() { proxy().unmarkText() }
     func insertText(_ text: String) { proxy().insertText(text) }
@@ -242,20 +242,13 @@ final class KeyboardViewController: UIInputViewController {
         layer.press = { [unowned self] in keyFeedback() }
         layer.fire = { [unowned self] in fire($0) }
         layer.pressedChanged = { [unowned self] in if model.pressed != $0 { model.pressed = $0 } }
-        layer.canTrackpad = { [unowned self] in composer.typed.isEmpty }
+        layer.canTrackpad = { [unowned self] in !model.showEmoji && !model.emojiSearching }
         layer.cursorModeStarted = { [unowned self] in
             keyFeedback()
             withAnimation(.easeInOut(duration: 0.15)) { model.trackpad = true }
         }
         layer.cursorModeEnded = { [unowned self] in withAnimation(.easeInOut(duration: 0.15)) { model.trackpad = false } }
-        layer.moveCursor = { [unowned self] in
-            let t = textDocumentProxy
-            // lines first, then clusters; the proxy's context lags a move, so a fast mixed sweep is approximate
-            let v = $1 == 0 ? 0 : lineOffset(before: t.documentContextBeforeInput, after: t.documentContextAfterInput, lines: $1,
-                                             wrap: wrapEstimate(t.documentContextBeforeInput))
-            let h = cursorOffset(before: t.documentContextBeforeInput, after: t.documentContextAfterInput, clusters: $0)
-            if v + h != 0 { t.adjustTextPosition(byCharacterOffset: v + h) }
-        }
+        layer.moveCursor = { [unowned self] in moveCaret(clusters: $0, lines: $1) }
         layer.panelChanged = { [unowned self] in model.panel = $0; model.panelSelected = $1 }
         layer.wordDelete = { [unowned self] in deleteWord() }
         layer.globeHold = { [unowned self] view, event in
@@ -446,6 +439,30 @@ final class KeyboardViewController: UIInputViewController {
         case .dismiss: dismissKeyboard()
         }
         heightConstraint.constant = model.height
+    }
+
+    /// The space-bar trackpad. Inside a phrase the caret moves through the marked text. Crossing either
+    /// end, or leaving the line, commits the phrase as typed and the leftover travel moves the document.
+    private func moveCaret(clusters: Int, lines: Int) {
+        let t = textDocumentProxy
+        switch composer.trackpad(dx: clusters, lines: lines) {
+        case .inside:
+            break
+        case .committed(let overflow):
+            nudge(t, clusters: overflow, lines: lines)
+            refresh()
+        case .document:
+            nudge(t, clusters: clusters, lines: lines)
+        }
+    }
+
+    /// Lines and clusters from one snapshot. The proxy's context lags a move, so a fast mixed sweep is approximate.
+    private func nudge(_ t: UITextDocumentProxy, clusters: Int, lines: Int) {
+        let before = t.documentContextBeforeInput
+        let after = t.documentContextAfterInput
+        let v = lines == 0 ? 0 : lineOffset(before: before, after: after, lines: lines, wrap: wrapEstimate(before))
+        let h = clusters == 0 ? 0 : cursorOffset(before: before, after: after, clusters: clusters)
+        if v + h != 0 { t.adjustTextPosition(byCharacterOffset: v + h) }
     }
 
     /// Double-space becomes ". ". A text-replacement shortcut is expanded, then the space is typed as well.

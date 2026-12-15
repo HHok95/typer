@@ -4,8 +4,9 @@ import Foundation
 public protocol TextProxy: AnyObject {
     /// Text before the caret, as the host reports it (may or may not include marked text; may be nil).
     var documentContextBeforeInput: String? { get }
-    /// Replace the marked text (or insert at the caret) with `text`, marked, caret at its end. "" clears it.
-    func setMarkedText(_ text: String)
+    /// Replace the marked text with `text`. `selectedRange` is the selection inside it, in UTF-16.
+    /// A zero length places the caret. "" clears the marked text.
+    func setMarkedText(_ text: String, selectedRange: NSRange)
     /// Keep the marked text as plain text.
     func unmarkText()
     func insertText(_ text: String)
@@ -35,6 +36,24 @@ public struct Scheduler {
     }
 }
 
+extension TextProxy {
+    /// Mark `text` with the caret after the last character.
+    public func setMarkedText(_ text: String) {
+        setMarkedText(text, selectedRange: NSRange(location: (text as NSString).length, length: 0))
+    }
+}
+
+/// What a space-bar trackpad move did to an open phrase.
+public enum TrackpadMove: Equatable {
+    /// Nothing is being composed. The keyboard moves the document caret.
+    case document
+    /// The caret moved, and it is still inside the phrase.
+    case inside
+    /// The phrase was committed as typed. The caret sits on the edge it crossed.
+    /// `overflow` is how many clusters the drag still has to travel from there.
+    case committed(overflow: Int)
+}
+
 /// How a field wants its keys. Everything but `.text` passes straight through, like English mode.
 public enum FieldType { case text, email, number }
 
@@ -48,6 +67,8 @@ public final class Composer {
     public private(set) var suggestions: [String] = []
     /// The phrase as typed, for the candidate bar's Latin chip.
     public private(set) var typed = ""
+    /// Character index in `typed` where the caret sits. `typed.count` is after the last letter.
+    public private(set) var caret = 0
     public var isComposing: Bool { !typed.isEmpty }
 
     /// Sing layout: Latin keys, typed as Sing (Khmer mode) or as is (English mode). Khmer layout: Khmer letters,
@@ -115,11 +136,12 @@ public final class Composer {
         guard text.count == 1, let c = text.first else { return otherKey() }
         let starting = !isComposing
         if c.isASCII && (c.isLetter || c == "'" || c.isNumber) {  // a digit starts a Phrase too: 100 -> ១០០, មួយរយ
-            typed.append(c)
+            insert(c)
         } else if c == " " && isComposing {
-            if !typed.hasSuffix(" ") { typed.append(" ") }  // space separates words, never commits
+            // A tap adds a space to the phrase and never commits. At the end, a second space is ignored.
+            if caret < typed.count || !typed.hasSuffix(" ") { insert(" ") }
         } else if isComposing && c.isASCII && (c.isPunctuation || c.isSymbol || c.isNumber) {
-            typed.append(c)  // stays as typed in the suggestion: "knhom," -> ខ្ញុំ, and "mean 3 nak" -> មាន 3 នាក់
+            insert(c)  // stays as typed in the suggestion: "knhom," -> ខ្ញុំ, and "mean 3 nak" -> មាន 3 នាក់
         } else {
             return otherKey()
         }
@@ -137,20 +159,49 @@ public final class Composer {
     public func backspace() -> Bool {
         if layout == .khmer { return khmerBackspace() }
         guard !passingThrough(), isComposing else { return false }
-        typed.removeLast()
+        guard caret > 0 else { return true }
+        typed.remove(at: typed.index(typed.startIndex, offsetBy: caret - 1))
+        caret -= 1
         update()
         return true
     }
 
-    /// Held delete, once it has sped up: drop the last word of the phrase, spaces after it included.
+    /// Held delete, once it has sped up: drop the word before the caret, spaces after it included.
     public func deleteWord() -> Bool {
         if layout == .khmer { return false }
         guard !passingThrough(), isComposing else { return false }
-        let n = WordChop.characters(in: typed)
-        guard n > 0 else { return false }
-        typed.removeLast(n)
+        let n = WordChop.characters(in: String(typed.prefix(caret)))
+        guard n > 0 else { return true }
+        let end = typed.index(typed.startIndex, offsetBy: caret)
+        typed.removeSubrange(typed.index(end, offsetBy: -n)..<end)
+        caret -= n
         update()
         return true
+    }
+
+    /// Space-bar trackpad while a phrase is open. A horizontal move stays inside the marked text.
+    /// Crossing either end, or moving to another line, commits the phrase as typed and reports
+    /// the clusters still to travel in the document. Hosts without marked text commit at once.
+    public func trackpad(dx: Int, lines: Int) -> TrackpadMove {
+        guard isComposing, !passingThrough() else { return .document }
+        let next = caret + dx
+        if usesMarkedText, lines == 0, (0...typed.count).contains(next) {
+            if next != caret {
+                caret = next
+                placeCaret()
+            }
+            return .inside
+        }
+        let length = typed.count
+        let edge = usesMarkedText ? min(max(next, 0), length) : length
+        let overflow = next - edge
+        if usesMarkedText {
+            caret = edge
+            placeCaret()
+            proxy.unmarkText()
+        }
+        reset()
+        return .committed(overflow: overflow)
     }
 
     /// Khmer layout: one backspace removes one Unicode scalar, even inside a stacked cluster. Hosts differ on
@@ -207,18 +258,22 @@ public final class Composer {
     }
 
     /// textDidChange / selectionDidChange, including the echoes of the Composer's own writes.
-    /// Mid-phrase, if the caret no longer sits right after the phrase, keep the phrase as typed.
+    /// Mid-phrase, if the caret has left the phrase, keep the phrase as typed.
     public func textChanged() -> Bool {
         guard isComposing, !stillAfterPhrase() else { return false }
         return keepLatin()
     }
 
-    /// Whether the text before the caret is what the Composer left there. A nil context counts as
-    /// yes: some hosts never report it, and a false "moved" would end every phrase after one letter.
+    /// Whether the text before the caret is still inside the phrase. A nil context counts as yes:
+    /// some hosts never report it, and a false "moved" would end every phrase after one letter.
+    /// The caret may sit in the middle of the marked text, so a prefix of the phrase still counts.
     private func stillAfterPhrase() -> Bool {
         guard let before = proxy.documentContextBeforeInput else { return true }
         if !usesMarkedText { return before.hasSuffix(shown) }
-        return before.hasSuffix(typed) || before == anchor  // iOS may or may not count marked text
+        if before.hasSuffix(typed) || before == anchor { return true }  // iOS may or may not count marked text
+        guard let anchor else { return typed.hasPrefix(before) }
+        guard before.hasPrefix(anchor) else { return false }
+        return typed.hasPrefix(before.dropFirst(anchor.count))
     }
 
     /// Focus left the field or the keyboard was dismissed: keep the phrase as typed.
@@ -283,11 +338,35 @@ public final class Composer {
         return true
     }
 
+    private func insert(_ c: Character) {
+        let at = typed.index(typed.startIndex, offsetBy: min(caret, typed.count))
+        typed.insert(c, at: at)
+        caret += 1
+    }
+
+    /// UTF-16 index of character `n`. A Sing phrase is ASCII, so this is `n`.
+    private func utf16Offset(in text: String, characters n: Int) -> Int {
+        let n = min(max(n, 0), text.count)
+        if n == text.count { return (text as NSString).length }
+        let i = text.index(text.startIndex, offsetBy: n)
+        let u = i.samePosition(in: text.utf16) ?? text.utf16.endIndex
+        return text.utf16.distance(from: text.utf16.startIndex, to: u)
+    }
+
+    private func placeCaret() {
+        let end = (typed as NSString).length
+        let loc = min(utf16Offset(in: typed, characters: caret), end)
+        proxy.setMarkedText(typed, selectedRange: NSRange(location: loc, length: 0))
+    }
+
     /// Show `text` as the phrase; `final` ends the phrase with `text` in the document.
     /// False if the fallback found the caret moved and kept the Latin instead.
     private func write(_ text: String, final: Bool) -> Bool {
         if usesMarkedText {
-            proxy.setMarkedText(text)
+            let end = (text as NSString).length
+            // A commit replaces the phrase, so the caret goes after that text, not at the Latin index.
+            let loc = final ? end : min(utf16Offset(in: text, characters: caret), end)
+            proxy.setMarkedText(text, selectedRange: NSRange(location: loc, length: 0))
         } else {
             let same = zip(shown, text).prefix { $0 == $1 }.count
             let deletes = shown.count - same  // shown is ASCII: one deleteBackward per character
@@ -309,6 +388,7 @@ public final class Composer {
 
     private func reset() {
         typed = ""
+        caret = 0
         shown = ""
         anchor = nil
         suggestions = []

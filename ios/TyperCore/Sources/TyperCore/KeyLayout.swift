@@ -339,13 +339,15 @@ public enum KeyLayout {
         let returnStart = left + (form == .webSearch ? 8.25 : 7.5) * pitch
         var block: [KeyAction] = [.page]
         if globe { block.append(.globe) }
+        // Stock keeps a small emoji key beside 123 even when the globe is drawn below the row.
+        // 123 and emoji share that block, so each is narrower than return.
+        if !globe { block.append(.emoji) }
         let blockW = (blockEnd - left - CGFloat(block.count - 1) * gap) / CGFloat(max(block.count, 1))
         var x = left
         for action in block {
             add(&out, action, x, y, blockW, h)
             x += blockW + gap
         }
-        // Without the globe key the system draws emoji below the row, so 123 stays one wide key.
         if globe {
             add(&out, .emoji, x, y, letter, h)
             x += letter + gap
@@ -370,7 +372,7 @@ public enum KeyLayout {
                                            form: KeyForm, column: CGFloat, padDocked: Bool) {
         var lead: [KeyAction] = [.page]
         if globe { lead.append(.globe) }
-        if globe { lead.append(.emoji) }
+        lead.append(.emoji)
         for (i, action) in lead.enumerated() {
             let x = left + CGFloat(i) * pitch
             add(&out, action, x, y, letter, h)
@@ -395,7 +397,7 @@ public enum KeyLayout {
                                       form: KeyForm, padDocked: Bool) {
         var fixed: [(KeyAction, CGFloat)] = [(.page, mod)]
         if globe { fixed.append((.globe, mod)) }
-        if globe && form != .url { fixed.append((.emoji, mod)) }
+        if form != .url { fixed.append((.emoji, mod)) }
         switch form {
         case .email:
             fixed.append((.char("@"), letter))
@@ -574,7 +576,7 @@ public struct KeyTouches<ID: Hashable> {
     }
 }
 
-/// The space-bar trackpad (hold space while not composing): the finger moves the caret freely, like Apple's keyboard.
+/// The space-bar trackpad: hold space, then the finger moves the caret, including while a phrase is open.
 /// `move(to:)` turns finger travel into whole clusters (horizontal) and lines (vertical), carrying the remainder.
 /// Faster horizontal travel moves more clusters per pt, up to 2x.
 public struct Trackpad {

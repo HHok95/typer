@@ -12,7 +12,7 @@ final class TouchLayer: UIView {
     var panelChanged: (LongPressPanel?, Int) -> Void = { _, _ in }
     var cursorModeStarted: () -> Void = {}
     var cursorModeEnded: () -> Void = {}
-    var canTrackpad: () -> Bool = { false }  // false while a Phrase is being composed
+    var canTrackpad: () -> Bool = { false }  // false while the emoji panel is up; a phrase does not block it
     var moveCursor: (_ clusters: Int, _ lines: Int) -> Void = { _, _ in }
     /// Held delete, once it has sped up from characters to words.
     var wordDelete: () -> Void = {}
