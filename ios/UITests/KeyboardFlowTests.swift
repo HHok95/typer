@@ -59,7 +59,7 @@ final class KeyboardFlowTests: XCTestCase {
     private func revealKeyboard(_ app: XCUIApplication) {
         let shift = identified(app, "key-shift")
         for _ in 0..<6 {
-            if shift.exists, shift.isHittable { return }
+            if onScreen(shift, in: app) { return }
             app.swipeUp()
         }
         let seen = app.descendants(matching: .any).allElementsBoundByIndex.prefix(40).map(\.label).filter { !$0.isEmpty }
@@ -69,6 +69,14 @@ final class KeyboardFlowTests: XCTestCase {
         let system = app.keyboards.firstMatch.exists
         XCTAssertTrue(shift.waitForExistence(timeout: 5),
                       "key-shift was not on screen. system keyboard \(system). hosted \(identified(app, "hosted-keyboard").exists). ids: \(ids.joined(separator: " | ")). visible: \(seen.joined(separator: " | "))")
+    }
+
+    /// The page keys pass hits through, so `isHittable` stays false. On screen is enough: the tap uses the centre.
+    private func onScreen(_ element: XCUIElement, in app: XCUIApplication) -> Bool {
+        guard element.exists else { return false }
+        let frame = element.frame
+        guard frame.width > 1, frame.height > 1 else { return false }
+        return app.frame.contains(CGPoint(x: frame.midX, y: frame.midY))
     }
 
     /// A fresh field starts shifted. One shift tap turns that off, then the letters of "knhom tov".

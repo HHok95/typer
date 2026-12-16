@@ -125,6 +125,7 @@ final class KeyboardViewController: UIInputViewController {
     private var clipboardOn: Bool { hasFullAccess && ClipSettings.isOn(UserDefaults(suiteName: ClipSettings.group)) }
     private var heightConstraint: NSLayoutConstraint!
     private var hosting: UIHostingController<KeyboardView>?
+    private var touchLayer: TouchLayer?
     private var hintRecord = HintRecord.load()
     private var hintCounted = false
     private var periodOn = true
@@ -224,6 +225,7 @@ final class KeyboardViewController: UIInputViewController {
             hosting.view.bottomAnchor.constraint(equalTo: view.bottomAnchor),
         ])
         let layer = TouchLayer()
+        touchLayer = layer
         layer.translatesAutoresizingMaskIntoConstraints = false
         layer.keys = { [unowned self] in model.keys(width: $0) }
         layer.press = { [unowned self] in keyFeedback() }
@@ -279,6 +281,33 @@ final class KeyboardViewController: UIInputViewController {
         registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (self: KeyboardViewController, _: UITraitCollection) in
             self.pushAppearance()
         }
+    }
+
+    /// What the page host exposes to XCUITest. The nested SwiftUI keyboard is not in that tree, so the host
+    /// mirrors the keys, the centre suggestion, the count, and the open rows as its own elements.
+    func pageAccessItems() -> [(identifier: String, label: String, frame: CGRect)] {
+        guard let touch = touchLayer, view.bounds.width > 1 else { return [] }
+        var items = touch.pageAccessItems().map { item in
+            (identifier: item.identifier, label: item.label, frame: touch.convert(item.frame, to: view))
+        }
+        let width = view.bounds.width
+        let bar = model.metrics.barHeight + model.metrics.barGap
+        if !model.typed.isEmpty {
+            let text = model.suggestions.first ?? model.typed
+            if !text.isEmpty {
+                let slot = CGRect(x: 90, y: model.metrics.topClearance, width: max(1, width - 90 - 62), height: bar)
+                items.append((identifier: "suggestion-slot-1", label: text, frame: slot))
+            }
+        }
+        if !model.typed.isEmpty, !model.suggestions.isEmpty {
+            let button = CGRect(
+                x: width - 58,
+                y: model.metrics.topClearance + (bar - 36) / 2,
+                width: 54,
+                height: 36)
+            items.append((identifier: "suggestion-count", label: "\(model.suggestions.count) suggestions", frame: button))
+        }
+        return items
     }
 
     /// Near the screen edges iOS holds a touch's start back while it checks for a system edge swipe: a tap still

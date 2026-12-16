@@ -324,10 +324,26 @@ private struct EmbeddedKeyboardField: UIViewRepresentable {
     }
 }
 
+/// One key or bar control. Hits pass through to the keyboard. XCUITest still sees it, because a
+/// UIView that is an accessibility element is what the page tree actually publishes. The keyboard's
+/// own elements sit inside a nested hosting view and never appear there.
+private final class PageAccessControl: UIView {
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isAccessibilityElement = true
+        accessibilityTraits = .button
+        backgroundColor = .clear
+    }
+    required init?(coder: NSCoder) { fatalError() }
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool { false }
+}
+
 /// Hosts the keyboard controller's view. The controller stays a child so it still gets appearance callbacks.
 private final class KeyboardHostView: UIView {
     let controller: KeyboardViewController
     private var attached = false
+    private var access: [String: PageAccessControl] = [:]
+    private var syncing = false
 
     init(_ controller: KeyboardViewController) {
         self.controller = controller
@@ -344,6 +360,33 @@ private final class KeyboardHostView: UIView {
     }
 
     required init?(coder: NSCoder) { fatalError() }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        guard !syncing else { return }
+        syncing = true
+        controller.view.layoutIfNeeded()
+        let items = controller.pageAccessItems()
+        var live = Set<String>()
+        for item in items {
+            live.insert(item.identifier)
+            let control = access[item.identifier] ?? {
+                let created = PageAccessControl()
+                addSubview(created)
+                access[item.identifier] = created
+                return created
+            }()
+            control.accessibilityIdentifier = item.identifier
+            control.accessibilityLabel = item.label
+            control.frame = controller.view.convert(item.frame, to: self)
+            control.isHidden = false
+        }
+        for (identifier, control) in access where !live.contains(identifier) {
+            control.removeFromSuperview()
+            access[identifier] = nil
+        }
+        syncing = false
+    }
 
     override func didMoveToWindow() {
         super.didMoveToWindow()

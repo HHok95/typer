@@ -80,6 +80,37 @@ final class TouchLayer: UIView {
         return CGRect(x: 0, y: top, width: bounds.width, height: bottom - top)
     }
 
+    /// Keys and open list rows, in this view's coordinates. The page host turns these into accessibility
+    /// elements XCUITest can see. The extension keeps using `access` instead.
+    func pageAccessItems() -> [(identifier: String, label: String, frame: CGRect)] {
+        if let list = suggestionFrame(), list.height > 1 {
+            let words = suggestionWords()
+            if !words.isEmpty { return rowItems(words, in: list) }
+        }
+        return keyItems()
+    }
+
+    private func keyItems() -> [(identifier: String, label: String, frame: CGRect)] {
+        keys(bounds.width).compactMap { key in
+            guard key.rect.width > 1, key.rect.height > 1 else { return nil }
+            let label = keyLabel(key)
+            let identifier = keyIdentifier(key)
+            guard !label.isEmpty, !identifier.isEmpty else { return nil }
+            return (identifier: identifier, label: label, frame: key.rect)
+        }
+    }
+
+    private func rowItems(_ words: [String], in list: CGRect) -> [(identifier: String, label: String, frame: CGRect)] {
+        let offset = suggestionList().offset
+        return words.enumerated().compactMap { index, word in
+            let y = list.minY + CGFloat(index) * SuggestionList.rowHeight - offset
+            let row = CGRect(x: list.minX, y: y, width: list.width, height: SuggestionList.rowHeight)
+            guard row.intersects(list) else { return nil }
+            let number = index + 1
+            return (identifier: "suggestion-row-\(number)", label: "\(number), \(word)", frame: row)
+        }
+    }
+
     private func accessElements() -> [UIAccessibilityElement] {
         if let list = suggestionFrame(), list.height > 1 {
             let words = suggestionWords()
