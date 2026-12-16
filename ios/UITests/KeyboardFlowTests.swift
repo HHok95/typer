@@ -17,7 +17,7 @@ final class KeyboardFlowTests: XCTestCase {
         app.launch()
         shot("launched")
 
-        ensureKhmerSwiftEnabled()
+        guard ensureKhmerSwiftEnabled() else { return }
         app.activate()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
         let field = findField(app)
@@ -54,20 +54,31 @@ final class KeyboardFlowTests: XCTestCase {
     // MARK: keyboard setup
 
     /// Settings, General, Keyboard, Keyboards. Add KhmerSwift when it is not already in the list.
-    private func ensureKhmerSwiftEnabled() {
+    /// iOS 27 names those rows by identifier. Older systems still use the visible label.
+    private func ensureKhmerSwiftEnabled() -> Bool {
         let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
         settings.launch()
         shot("settings")
-        open(settings, anyOf: ["General"])
-        open(settings, anyOf: ["Keyboard"])
-        open(settings, anyOf: ["Keyboards"])
+        guard open(settings, id: "com.apple.settings.general", label: "General") else { return false }
+        guard open(settings, id: "com.apple.settings.general.keyboard", label: "Keyboard") else { return false }
+        guard open(settings, id: "KEYBOARDS", label: "Keyboards") else { return false }
         shot("keyboard-list")
         if listed(settings, "KhmerSwift") {
             shot("keyboard-enabled")
-            return
+            return true
         }
-        open(settings, beginsWith: "Add New Keyboard")
-        open(settings, beginsWith: "KhmerSwift")
+        guard open(settings, id: "AddNewKeyboard", label: "Add New Keyboard", prefix: "Add New Keyboard") else { return false }
+        if !listed(settings, "KhmerSwift") {
+            let search = settings.searchFields.firstMatch
+            if !search.exists, settings.buttons["Search"].firstMatch.waitForExistence(timeout: 2) {
+                settings.buttons["Search"].firstMatch.tap()
+            }
+            if search.waitForExistence(timeout: 3) {
+                search.tap()
+                search.typeText("Khmer")
+            }
+        }
+        guard open(settings, id: nil, label: "KhmerSwift", prefix: "KhmerSwift") else { return false }
         let allow = springboard.buttons["Allow"]
         let allowInSettings = settings.buttons["Allow"]
         if allow.waitForExistence(timeout: 3) || allowInSettings.waitForExistence(timeout: 1) {
@@ -75,37 +86,40 @@ final class KeyboardFlowTests: XCTestCase {
             (allow.exists ? allow : allowInSettings).tap()
         }
         if !listed(settings, "KhmerSwift") {
-            // Some iOS versions stay on the add screen until the name is chosen a second time.
-            _ = settings.navigationBars.buttons.element(boundBy: 0).waitForExistence(timeout: 2)
-            if settings.navigationBars.buttons.element(boundBy: 0).exists {
-                settings.navigationBars.buttons.element(boundBy: 0).tap()
-            }
+            let back = settings.navigationBars.buttons.element(boundBy: 0)
+            if back.waitForExistence(timeout: 2) { back.tap() }
         }
-        XCTAssertTrue(waitUntil(timeout: 8) { self.listed(settings, "KhmerSwift") },
-                      "KhmerSwift was not in the keyboard list. Cells: \(names(settings.cells))")
-        shot("keyboard-enabled")
+        let enabled = waitUntil(timeout: 8) { self.listed(settings, "KhmerSwift") }
+        XCTAssertTrue(enabled, "KhmerSwift was not in the keyboard list. \(self.visible(settings))")
+        if enabled { shot("keyboard-enabled") }
+        return enabled
     }
 
     private func listed(_ app: XCUIApplication, _ name: String) -> Bool {
-        let pred = NSPredicate(format: "label BEGINSWITH %@", name)
-        return app.cells.matching(pred).firstMatch.exists || app.buttons.matching(pred).firstMatch.exists
+        let pred = NSPredicate(format: "label BEGINSWITH %@ OR identifier BEGINSWITH %@", name, name)
+        return app.staticTexts.matching(pred).firstMatch.exists
+            || app.buttons.matching(pred).firstMatch.exists
+            || app.cells.matching(pred).firstMatch.exists
     }
 
     private func switchToKhmerSwift(_ app: XCUIApplication) {
         if khmerSwiftIsActive(app) { return }
-        let globe = app.keyboards.buttons.matching(NSPredicate(format: "label == 'Next keyboard'")).firstMatch
-        XCTAssertTrue(globe.waitForExistence(timeout: 8), "the globe was not on the keyboard. Buttons: \(names(app.keyboards.buttons))")
+        // iOS 27 exposes keyboard keys as Key. A Button query resolves the same control and then refuses the press.
+        let globe = keyboardKey(app, labels: ["Next keyboard", "Globe"])
+        XCTAssertTrue(globe.waitForExistence(timeout: 8), "the globe was not on the keyboard. \(keyboardLabels(app))")
+        guard globe.exists else { return }
         globe.press(forDuration: 1.2)
-        let menu = app.buttons.matching(NSPredicate(format: "label CONTAINS 'KhmerSwift'")).firstMatch
-        let menuCell = app.cells.matching(NSPredicate(format: "label CONTAINS 'KhmerSwift'")).firstMatch
-        if menu.waitForExistence(timeout: 4) {
+        let choice = NSPredicate(format: "label CONTAINS 'KhmerSwift'")
+        let menu = app.buttons.matching(choice).firstMatch
+        let menuCell = app.cells.matching(choice).firstMatch
+        if menu.waitForExistence(timeout: 4), menu.isHittable {
             menu.tap()
         } else if menuCell.waitForExistence(timeout: 2) {
-            menuCell.tap()
+            activate(menuCell)
         } else {
             for _ in 0..<4 {
                 if khmerSwiftIsActive(app) { return }
-                globe.tap()
+                tap(globe)
                 _ = khmerSwiftIsActive(app, wait: 2)
             }
         }
@@ -141,8 +155,9 @@ final class KeyboardFlowTests: XCTestCase {
     }
 
     private func delete(_ word: String, from field: XCUIElement, in app: XCUIApplication) {
-        let key = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'delete'")).firstMatch
-        XCTAssertTrue(key.waitForExistence(timeout: 8), "delete was not on the keyboard")
+        let key = keyboardKey(app, labels: ["delete"])
+        XCTAssertTrue(key.waitForExistence(timeout: 8), "delete was not on the keyboard. \(keyboardLabels(app))")
+        guard key.exists else { return }
         for _ in 0..<40 {
             if !fieldText(field).contains(word) { return }
             let before = fieldText(field)
@@ -166,44 +181,66 @@ final class KeyboardFlowTests: XCTestCase {
         return found
     }
 
+    /// iOS 27 rows use identifiers such as `KEYBOARDS`. Older rows use the visible label.
+    /// A cell's own hit test can miss, so a button inside the cell is tapped when it is hittable.
     @discardableResult
-    private func open(_ app: XCUIApplication, anyOf labels: [String]) -> Bool {
-        let names = labels as NSArray
-        return revealAndTap(
-            app.cells.matching(NSPredicate(format: "label IN %@", names)),
-            or: app.buttons.matching(NSPredicate(format: "label IN %@", names)),
-            in: app,
-            describe: labels.joined(separator: " or ")
-        )
-    }
-
-    @discardableResult
-    private func open(_ app: XCUIApplication, beginsWith prefix: String) -> Bool {
-        revealAndTap(
-            app.cells.matching(NSPredicate(format: "label BEGINSWITH %@", prefix)),
-            or: app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", prefix)),
-            in: app,
-            describe: prefix
-        )
-    }
-
-    /// Cells and buttons are separate queries. `XCUIElementQuery` has no `union` in the iOS 27 SDK.
-    private func revealAndTap(_ cells: XCUIElementQuery, or buttons: XCUIElementQuery, in app: XCUIApplication, describe: String) -> Bool {
+    private func open(_ app: XCUIApplication, id: String?, label: String, prefix: String? = nil) -> Bool {
+        let describe = id ?? prefix ?? label
         for _ in 0..<8 {
-            let cell = cells.firstMatch
-            if cell.exists { cell.tap(); return true }
-            let button = buttons.firstMatch
-            if button.exists { button.tap(); return true }
+            if let element = match(app, id: id, label: label, prefix: prefix) {
+                activate(element)
+                return true
+            }
             app.swipeUp()
         }
-        XCTFail("could not find \(describe). Cells: \(names(app.cells))")
+        XCTFail("could not find \(describe). \(visible(app))")
         return false
+    }
+
+    private func match(_ app: XCUIApplication, id: String?, label: String, prefix: String?) -> XCUIElement? {
+        var pool: [XCUIElement] = []
+        if let id {
+            pool.append(app.buttons[id])
+            pool.append(app.cells[id])
+            pool.append(app.staticTexts[id])
+        }
+        pool.append(app.buttons[label])
+        pool.append(app.staticTexts[label])
+        pool.append(app.cells[label])
+        if let prefix {
+            let pred = NSPredicate(format: "label BEGINSWITH %@ OR identifier BEGINSWITH %@", prefix, prefix)
+            pool.append(app.buttons.matching(pred).firstMatch)
+            pool.append(app.cells.matching(pred).firstMatch)
+            pool.append(app.staticTexts.matching(pred).firstMatch)
+        }
+        if let hit = pool.first(where: { $0.exists && $0.isHittable }) { return hit }
+        return pool.first(where: \.exists)
+    }
+
+    private func activate(_ element: XCUIElement) {
+        if element.elementType == .cell {
+            let inner = element.buttons.firstMatch
+            if inner.exists && inner.isHittable {
+                inner.tap()
+                return
+            }
+        }
+        element.tap()
+    }
+
+    /// iOS 27 reports a software key as Key. Querying it as a button makes the press fail.
+    private func keyboardKey(_ app: XCUIApplication, labels: [String]) -> XCUIElement {
+        let pred = NSPredicate(format: "label IN %@", labels as NSArray)
+        let key = app.keyboards.keys.matching(pred).firstMatch
+        if key.waitForExistence(timeout: 3) { return key }
+        return app.keyboards.descendants(matching: .any).matching(pred).firstMatch
     }
 
     private func tapLabel(_ app: XCUIApplication, _ label: String, or other: String? = nil) {
         let labels = [label, other].compactMap { $0 }
-        let element = app.descendants(matching: .any).matching(NSPredicate(format: "label IN %@", labels)).firstMatch
-        XCTAssertTrue(element.waitForExistence(timeout: 8), "no key \(labels.joined(separator: " or ")). Labels: \(names(app.keyboards.buttons))")
+        let element = keyboardKey(app, labels: labels)
+        XCTAssertTrue(element.waitForExistence(timeout: 8), "no key \(labels.joined(separator: " or ")). \(keyboardLabels(app))")
+        guard element.exists else { return }
         tap(element)
     }
 
@@ -233,7 +270,20 @@ final class KeyboardFlowTests: XCTestCase {
     }
 
     private func names(_ query: XCUIElementQuery) -> [String] {
-        query.allElementsBoundByIndex.prefix(24).map(\.label)
+        query.allElementsBoundByIndex.prefix(24).map { element in
+            let label = element.label
+            let id = element.identifier
+            if label.isEmpty { return id.isEmpty ? "(blank)" : id }
+            return id.isEmpty ? label : "\(label) [\(id)]"
+        }
+    }
+
+    private func visible(_ app: XCUIApplication) -> String {
+        "Texts: \(names(app.staticTexts)) Buttons: \(names(app.buttons))"
+    }
+
+    private func keyboardLabels(_ app: XCUIApplication) -> String {
+        "Keys: \(names(app.keyboards.keys)) Buttons: \(names(app.keyboards.buttons))"
     }
 
     private var springboard: XCUIApplication { XCUIApplication(bundleIdentifier: "com.apple.springboard") }
