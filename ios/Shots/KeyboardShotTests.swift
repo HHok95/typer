@@ -82,11 +82,11 @@ final class KeyboardShotTests: XCTestCase {
         XCTAssertTrue(hit, "count button fill was not found along the bar")
     }
 
-    /// The open list paints over the letter keys, so some point in the first rows changes.
+    /// The list fill is the key color, so the middle of a cap stays the same. These points are the letters on the caps.
     private func assertListCoversKeys(_ open: UIImage, differsFrom closed: UIImage) {
         let probes = [
-            CGPoint(x: 70, y: 75), CGPoint(x: 150, y: 75), CGPoint(x: 220, y: 80),
-            CGPoint(x: 70, y: 123), CGPoint(x: 160, y: 123), CGPoint(x: 90, y: 170),
+            CGPoint(x: 26, y: 71), CGPoint(x: 175, y: 69), CGPoint(x: 364, y: 70),
+            CGPoint(x: 156, y: 123), CGPoint(x: 307, y: 128), CGPoint(x: 83, y: 178),
         ]
         let changed = probes.contains { point in
             let p = pixel(open, point)
