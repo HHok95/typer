@@ -239,6 +239,7 @@ final class KeyboardViewController: UIInputViewController {
             closeSuggestionList()
             handle(composer.candidateTapped(index))
         }
+        layer.dismissSuggestions = { [unowned self] in self.closeSuggestionList() }
         layer.globeHold = { [unowned self] view, event in
             guard let event else { return }
             handleInputModeList(from: view, with: event)

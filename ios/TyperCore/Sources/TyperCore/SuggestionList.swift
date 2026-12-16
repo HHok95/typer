@@ -1,17 +1,20 @@
 import CoreGraphics
 import Foundation
 
-/// The numbered candidate list that opens from the count button and scrolls over the keys.
+/// The numbered candidate card that opens from the count chip. About four rows show, and the rest scroll.
 /// A touch inside the list belongs to the list. A lift inserts the row. A vertical drag scrolls.
 /// How long the finger stays down does not matter, so a slow tap does not open the key underneath.
 public struct SuggestionList: Equatable {
     public static let rowHeight: CGFloat = 48
     /// Travel below this stays a tap. At this distance the finger is scrolling.
     public static let dragStart: CGFloat = 12
-    /// The open list meets both edges of the keyboard. No card inset.
-    public static let horizontalInset: CGFloat = 0
-    /// A flat list. A radius would turn it into a floating panel.
-    public static let cornerRadius: CGFloat = 0
+    /// Rows on screen before the card scrolls. Nine candidates still scroll.
+    public static let visibleRows = 4
+    /// The card hangs just inside the left edge, under the count chip.
+    public static let cardInset: CGFloat = 6
+    /// About half the keyboard. The rest of the keys stay visible beside it.
+    public static let widthRatio: CGFloat = 0.5
+    public static let cornerRadius: CGFloat = 14
 
     public var count: Int
     public var offset: CGFloat
@@ -23,13 +26,16 @@ public struct SuggestionList: Equatable {
         self.viewport = viewport
     }
 
-    /// From just under the suggestion bar to the bottom of the keyboard.
+    /// Four rows, or less when the keyboard is shorter than that.
     public static func viewport(metrics: KeyMetrics, keyboardHeight: CGFloat) -> CGFloat {
-        max(0, keyboardHeight - metrics.strip)
+        let room = max(0, keyboardHeight - metrics.strip - cardInset)
+        return min(CGFloat(visibleRows) * rowHeight, room)
     }
 
+    /// A card under the count chip. `x` is the left edge. The width is about half the keyboard.
     public static func frame(metrics: KeyMetrics, keyboardHeight: CGFloat, width: CGFloat) -> CGRect {
-        CGRect(x: 0, y: metrics.strip, width: width, height: viewport(metrics: metrics, keyboardHeight: keyboardHeight))
+        let h = viewport(metrics: metrics, keyboardHeight: keyboardHeight)
+        return CGRect(x: cardInset, y: metrics.strip, width: max(0, width * widthRatio), height: h)
     }
 
     public var maxOffset: CGFloat {
@@ -92,57 +98,100 @@ public struct SuggestionTouch: Equatable {
 }
 
 /// One piece of the suggestion bar, in display order.
-/// `SuggestionBar.slots` is the order. Changing that list is the layout change.
-public enum BarSlot: Equatable {
+/// `SuggestionBar.slots` is the order. A layout change edits that function.
+public enum BarSlot: Equatable, Hashable {
     case englishToggle
     case khmerToggle
-    /// The second Khmer candidate, or the third English word. Empty when there is none.
+    /// The second Khmer candidate. Dropped when the bar is tight.
     case secondCandidate
-    /// The top Khmer candidate, or the second English word.
+    /// The top Khmer candidate. It sits in the middle cell and is not truncated.
     case topCandidate
-    /// The typed Latin, or the English word, in quotes.
+    /// The typed Latin, in quotes. The middle truncates when the cell is short.
     case quotedInput
     case count
     case clipboard
-    /// Idle help. It fills the middle of the bar and has no dividers.
+    /// Idle help, left aligned. No rules beside it.
     case hint
     case paste
-    /// Nothing typed and no hint. Two short rules, as on the empty system bar.
+    /// Idle, with nothing in the middle. No rules.
     case resting
 }
 
-public enum SuggestionBar {
-    /// Measured on the iOS 26 system keyboard (iPhone 16e). The rules are 24 pt, centred in the bar.
-    public static let dividerLength: CGFloat = 24
+/// One cell of the typing bar. `width` is the cell, not including the rule after the chip.
+public struct SlotFrame: Equatable {
+    public var slot: BarSlot
+    public var width: CGFloat
 
-    /// Left to right. Toggles stay first. The count button stays after the quoted text.
-    /// A later layout pass reorders this list and the divider rule below.
-    public static func slots(typed: Bool, suggestionCount: Int, englishCount: Int,
-                             paste: Bool, hint: Bool, clipboard: Bool) -> [BarSlot] {
+    public init(slot: BarSlot, width: CGFloat) {
+        self.slot = slot
+        self.width = width
+    }
+}
+
+public enum SuggestionBar {
+    /// Measured on the iOS 26 system keyboard (iPhone 16e). The rule after the chip is 24 pt.
+    public static let dividerLength: CGFloat = 24
+    /// The count chip is at least this wide, and it is the full height of the bar.
+    public static let chipMinWidth: CGFloat = 48
+    /// At this width and below, a wide top candidate hides the second cell.
+    public static let narrowPhone: CGFloat = 375
+    /// On a narrow phone, a top candidate wider than this hides the second cell.
+    public static let narrowTop: CGFloat = 90
+    /// After the second cell is gone, the top candidate may use this share of the leftover width.
+    public static let topShare: CGFloat = 0.6
+
+    /// Idle, or the typing order for the given measurements.
+    /// Pass `barWidth` while a word has candidates. The default width fits every typing cell.
+    public static func slots(typed: Bool, suggestionCount: Int, paste: Bool, hint: Bool, clipboard: Bool,
+                             barWidth: CGFloat = 800, chip: CGFloat = 48, quoted: CGFloat = 40,
+                             top: CGFloat = 40, second: CGFloat = 40, divider: CGFloat = 1) -> [BarSlot] {
+        if typed && suggestionCount > 0 {
+            return typingFrames(barWidth: barWidth, chip: chip, quoted: quoted, top: top, second: second,
+                                divider: divider, hasSecond: suggestionCount > 1).map(\.slot)
+        }
+        if typed { return [.quotedInput] }
         var out: [BarSlot] = [.englishToggle, .khmerToggle]
         if paste {
             out.append(.paste)
-        } else if typed || englishCount > 1 {
-            out.append(contentsOf: [.secondCandidate, .topCandidate, .quotedInput])
         } else if hint {
             out.append(.hint)
         } else {
             out.append(.resting)
         }
-        if typed && suggestionCount > 0 && !paste { out.append(.count) }
         if clipboard { out.append(.clipboard) }
         return out
     }
 
-    /// A rule sits only between the candidate and quoted slots. The hint, toggles, count and clipboard have none.
-    public static func showsDivider(between a: BarSlot, and b: BarSlot) -> Bool {
-        isText(a) && isText(b)
+    /// Chip, then the quoted text, the top candidate, and the second candidate when it fits.
+    /// The chip is never narrower than `chipMinWidth`. The top candidate is never given less than its text
+    /// until it reaches `topShare` of the width after the chip.
+    public static func typingFrames(barWidth: CGFloat, chip: CGFloat, quoted: CGFloat, top: CGFloat,
+                                    second: CGFloat, divider: CGFloat, hasSecond: Bool) -> [SlotFrame] {
+        let chipW = max(chipMinWidth, chip)
+        let rest = max(0, barWidth - chipW - divider)
+        let third = rest / 3
+        let roomy = hasSecond && second > 0 && quoted <= third && top <= third && second <= third
+        let narrow = barWidth <= narrowPhone && top > narrowTop
+        if roomy && !narrow {
+            let cell = third
+            return [
+                SlotFrame(slot: .count, width: chipW),
+                SlotFrame(slot: .quotedInput, width: cell),
+                SlotFrame(slot: .topCandidate, width: cell),
+                SlotFrame(slot: .secondCandidate, width: rest - cell - cell),
+            ]
+        }
+        let half = rest / 2
+        let topW = top <= half ? half : min(top, rest * topShare)
+        return [
+            SlotFrame(slot: .count, width: chipW),
+            SlotFrame(slot: .quotedInput, width: max(0, rest - topW)),
+            SlotFrame(slot: .topCandidate, width: topW),
+        ]
     }
 
-    private static func isText(_ slot: BarSlot) -> Bool {
-        switch slot {
-        case .secondCandidate, .topCandidate, .quotedInput: return true
-        default: return false
-        }
+    /// The one rule in the bar. It follows the count chip.
+    public static func showsDivider(between a: BarSlot, and b: BarSlot) -> Bool {
+        a == .count && b == .quotedInput
     }
 }
