@@ -19,6 +19,7 @@
 		8A103223D7FBA23F86896563 /* ClipList.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4E71613BB4EF671F19668E7 /* ClipList.swift */; };
 		9748CD8C3BA3F056940481D6 /* Composer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3260BD2ECA2A3AA77B039374 /* Composer.swift */; };
 		9B15F7B2464138A09068C568 /* Settings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 708F43B826D43557D527D7FD /* Settings.swift */; };
+		A7C4E91B2D608F35C0B14E8A /* SuggestionList.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8A31C0E6B247D95A1E04C72 /* SuggestionList.swift */; };
 		B81627ED5E0088F2EE697C10 /* CursorDrag.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D443A63E4293F6325E45551 /* CursorDrag.swift */; };
 		D0ABF6BDE216E8C6049A6C18 /* KhmerKeys.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D18E9E2D6F40DA509638C36 /* KhmerKeys.swift */; };
 		DCEE8C73774FC79C3F9C1AB0 /* KeyboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BD512D6D978F97487669D6E /* KeyboardView.swift */; };
@@ -66,6 +67,7 @@
 		5D18E9E2D6F40DA509638C36 /* KhmerKeys.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KhmerKeys.swift; sourceTree = "<group>"; };
 		5FD51FBF4289711D77611FC1 /* Tips.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tips.swift; sourceTree = "<group>"; };
 		708F43B826D43557D527D7FD /* Settings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Settings.swift; sourceTree = "<group>"; };
+		F8A31C0E6B247D95A1E04C72 /* SuggestionList.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SuggestionList.swift; sourceTree = "<group>"; };
 		72B73E3BBA67F8D6C74C8A42 /* KhmerSwift.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = KhmerSwift.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A3A67CDA309E619CB63DC08E /* data */ = {isa = PBXFileReference; lastKnownFileType = folder; name = data; path = ../build/ios/data; sourceTree = SOURCE_ROOT; };
 		A8F898122321C27491A7557E /* KeyboardViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardViewController.swift; sourceTree = "<group>"; };
@@ -97,6 +99,7 @@
 				C344E890F40E1B619B5BAC6D /* KeyLayout.swift */,
 				5D18E9E2D6F40DA509638C36 /* KhmerKeys.swift */,
 				708F43B826D43557D527D7FD /* Settings.swift */,
+				F8A31C0E6B247D95A1E04C72 /* SuggestionList.swift */,
 				5FD51FBF4289711D77611FC1 /* Tips.swift */,
 			);
 			name = TyperCore;
@@ -277,6 +280,7 @@
 				845D238A229AB8DFC895D7A0 /* KeyboardViewController.swift in Sources */,
 				D0ABF6BDE216E8C6049A6C18 /* KhmerKeys.swift in Sources */,
 				9B15F7B2464138A09068C568 /* Settings.swift in Sources */,
+				A7C4E91B2D608F35C0B14E8A /* SuggestionList.swift in Sources */,
 				4EA621051F0F90333E14CD4D /* Tips.swift in Sources */,
 				07152C7FB9A235C9AF9BFD0A /* TouchLayer.swift in Sources */,
 			);

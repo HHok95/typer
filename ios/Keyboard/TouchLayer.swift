@@ -18,6 +18,12 @@ final class TouchLayer: UIView {
     var wordDelete: () -> Void = {}
     /// Globe held long enough to show the system's keyboard list.
     var globeHold: (UIView, UIEvent?) -> Void = { _, _ in }
+    /// The open candidate list, in this view's coordinates. Nil keeps every touch on the keys.
+    var suggestionFrame: () -> CGRect? = { nil }
+    var suggestionList: () -> SuggestionList = { SuggestionList(count: 0, offset: 0, viewport: 0) }
+    /// Finger travel while the list is open. Down is positive.
+    var scrollSuggestions: (CGFloat) -> Void = { _ in }
+    var pickSuggestion: (Int) -> Void = { _ in }
 
     private var tracker = KeyTouches<ObjectIdentifier>()
     private var repeater: Task<Void, Never>?
@@ -25,6 +31,8 @@ final class TouchLayer: UIView {
     private var pad: (id: ObjectIdentifier, pad: Trackpad, time: TimeInterval)?  // the space touch that became the trackpad
     private var panel: (id: ObjectIdentifier, panel: LongPressPanel, selected: Int)?
     private var lastEvent: UIEvent?
+    /// A touch that landed on the open candidate list. It never starts a key hold.
+    private var listDrag: (id: ObjectIdentifier, touch: SuggestionTouch)?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -53,8 +61,17 @@ final class TouchLayer: UIView {
         lastEvent = event
         for t in touches.sorted(by: { $0.timestamp < $1.timestamp }) {
             if pad != nil { continue }  // the trackpad owns the keyboard until its finger lifts
+            let at = t.location(in: self)
+            if let frame = suggestionFrame(), frame.contains(at) {
+                // The list covers the keys. This finger scrolls or picks a row, and does not hold the key underneath.
+                closePanel(typing: false)
+                hold?.timer.cancel(); hold = nil
+                listDrag = (ObjectIdentifier(t), SuggestionTouch(y: at.y - frame.minY, at: t.timestamp))
+                continue
+            }
             closePanel(typing: true)  // like rollover: a new touch finishes the open panel
             hold?.timer.cancel(); hold = nil
+            listDrag = nil
             guard let k = key(t) else { continue }
             run(tracker.down(ObjectIdentifier(t), k))
             if !k.longPress.isEmpty || k.action == .space && canTrackpad() || k.action == .globe { startHold(t, k) }
@@ -64,32 +81,49 @@ final class TouchLayer: UIView {
 
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
         for t in touches {
-            if let p = panel, p.id == ObjectIdentifier(t) {
+            let id = ObjectIdentifier(t)
+            if let p = panel, p.id == id {
                 let i = p.panel.index(at: t.location(in: self).x)
                 if i != p.selected { panel?.selected = i; panelChanged(p.panel, i) }
-            } else if var d = pad, d.id == ObjectIdentifier(t) {
+            } else if var d = pad, d.id == id {
                 let m = d.pad.move(to: t.location(in: self), dt: t.timestamp - d.time)
                 pad = (d.id, d.pad, t.timestamp)
                 if m.dx != 0 || m.dy != 0 { moveCursor(m.dx, m.dy) }
-            } else if let k = key(t) { run(tracker.move(ObjectIdentifier(t), k)) }
+            } else if var drag = listDrag, drag.id == id {
+                guard let frame = suggestionFrame() else { listDrag = nil; continue }
+                let y = t.location(in: self).y - frame.minY
+                if let dy = drag.touch.moved(to: y) { scrollSuggestions(dy) }
+                listDrag = drag
+            } else if let k = key(t) { run(tracker.move(id, k)) }
         }
         pressedChanged(tracker.pressed)
     }
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
         for t in touches.sorted(by: { $0.timestamp < $1.timestamp }) {
-            endHold(t); if pad?.id == ObjectIdentifier(t) { endPad(); continue }
-            if panel?.id == ObjectIdentifier(t) { closePanel(typing: true) }
-            else if let k = key(t) { run(tracker.up(ObjectIdentifier(t), k)) } else { run(tracker.cancel(ObjectIdentifier(t))) }
+            let id = ObjectIdentifier(t)
+            endHold(t); if pad?.id == id { endPad(); continue }
+            if panel?.id == id { closePanel(typing: true) }
+            else if let drag = listDrag, drag.id == id {
+                listDrag = nil
+                if let frame = suggestionFrame() {
+                    let y = t.location(in: self).y - frame.minY
+                    if let row = drag.touch.lifted(at: y, in: suggestionList(), time: t.timestamp) {
+                        pickSuggestion(row)
+                    }
+                }
+            } else if let k = key(t) { run(tracker.up(id, k)) } else { run(tracker.cancel(id)) }
         }
         pressedChanged(tracker.pressed)
     }
 
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
         for t in touches {
-            endHold(t); if pad?.id == ObjectIdentifier(t) { endPad(); continue }
-            if panel?.id == ObjectIdentifier(t) { closePanel(typing: false) }
-            run(tracker.cancel(ObjectIdentifier(t)))
+            let id = ObjectIdentifier(t)
+            endHold(t); if pad?.id == id { endPad() }
+            if panel?.id == id { closePanel(typing: false) }
+            if listDrag?.id == id { listDrag = nil }
+            run(tracker.cancel(id))
         }
         pressedChanged(tracker.pressed)
     }
@@ -97,6 +131,7 @@ final class TouchLayer: UIView {
     private func reset() {
         repeater?.cancel()
         hold?.timer.cancel(); hold = nil; endPad(); lastEvent = nil
+        listDrag = nil
         tracker = KeyTouches()
         closePanel(typing: false)
         pressedChanged([])
