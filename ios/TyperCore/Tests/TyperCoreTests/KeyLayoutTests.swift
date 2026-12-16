@@ -406,10 +406,10 @@ extension KeyLayoutTests {
         XCTAssertEqual(frame.width, width * SuggestionList.widthRatio, accuracy: 0.01)
         XCTAssertLessThan(frame.maxX, width * 0.65)
         XCTAssertEqual(frame.minY, KeyMetrics.phone.strip, accuracy: 0.01)
+        XCTAssertEqual(SuggestionList.rowHeight, 44, accuracy: 0.01)
         XCTAssertEqual(frame.height, SuggestionList.cardHeight, accuracy: 0.01)
-        XCTAssertEqual(SuggestionList.cardHeight, 154, accuracy: 0.01)
-        XCTAssertGreaterThan(frame.height, SuggestionList.rowHeight * 3)
-        XCTAssertLessThan(frame.height, SuggestionList.rowHeight * 4)
+        XCTAssertEqual(SuggestionList.cardHeight, SuggestionList.rowHeight * 3.5, accuracy: 0.01)
+        XCTAssertEqual(frame.height, 154, accuracy: 0.01)
         let keys = KeyLayout.keys(width: width, page: .letters, upper: false, globe: false)
         let bottomRow = keys.map(\.rect.minY).max() ?? 0
         XCTAssertLessThan(frame.maxY, bottomRow)
@@ -453,14 +453,20 @@ extension KeyLayoutTests {
                                 barWidth: 393, chip: 48, quoted: 40, top: 100, second: 40, divider: 1),
             [.count, .quotedInput, .topCandidate])
 
+        let narrowThird = SuggestionBar.textCell(barWidth: 375, chipW: SuggestionBar.chipMinWidth, divider: 1, textCount: 3)
         let narrow = SuggestionBar.typingFrames(barWidth: 375, chip: 40, quoted: 80, top: 100, second: 60, divider: 1, hasSecond: true)
         XCTAssertEqual(narrow.map(\.slot), [.count, .quotedInput, .topCandidate])
-        XCTAssertGreaterThanOrEqual(narrow[2].width, 100)
+        XCTAssertEqual(narrow[1].width, narrowThird, accuracy: 0.01)
+        XCTAssertEqual(narrow[2].width, narrowThird, accuracy: 0.01)
+        let topStart = narrow[0].width + 1 + narrow[1].width + 1
+        let topMid = topStart + narrow[2].width / 2
+        XCTAssertEqual(topMid, SuggestionBar.chipMinWidth + 2 + narrowThird * 1.5, accuracy: 0.01)
+        XCTAssertLessThan(topStart + narrow[2].width, 375 - narrowThird * 0.5)
 
         let capped = SuggestionBar.typingFrames(barWidth: 393, chip: 48, quoted: 40, top: 400, second: 40, divider: 1, hasSecond: true)
         XCTAssertEqual(capped.map(\.slot), [.count, .quotedInput, .topCandidate])
-        let leftover = 393 - SuggestionBar.chipMinWidth - 2
-        XCTAssertEqual(capped[2].width, leftover * SuggestionBar.topShare, accuracy: 0.01)
+        XCTAssertEqual(capped[1].width, third, accuracy: 0.01)
+        XCTAssertEqual(capped[2].width, third, accuracy: 0.01)
 
         XCTAssertEqual(
             SuggestionBar.slots(typed: true, suggestionCount: 9, paste: false, hint: false, clipboard: false,
@@ -471,9 +477,12 @@ extension KeyLayoutTests {
         XCTAssertEqual(opened[0].width, SuggestionBar.chipMinWidth, accuracy: 0.01)
         XCTAssertEqual(opened[1].width, 393 - SuggestionBar.chipMinWidth - 1, accuracy: 0.01)
 
-        XCTAssertTrue(SuggestionBar.showsDivider(between: .khmerToggle, and: .hint))
+        XCTAssertFalse(SuggestionBar.showsDivider(between: .englishToggle, and: .khmerToggle))
+        XCTAssertFalse(SuggestionBar.showsDivider(between: .khmerToggle, and: .hint))
+        XCTAssertFalse(SuggestionBar.showsDivider(between: .hint, and: .clipboard))
         XCTAssertTrue(SuggestionBar.showsDivider(between: .quotedInput, and: .topCandidate))
         XCTAssertTrue(SuggestionBar.showsDivider(between: .count, and: .quotedInput))
+        XCTAssertTrue(SuggestionBar.showsDivider(between: .topCandidate, and: .secondCandidate))
         XCTAssertEqual(SuggestionBar.dividerLength, 24)
         XCTAssertEqual(SuggestionBar.cellPadding, 12, accuracy: 0.01)
         XCTAssertGreaterThanOrEqual(SuggestionBar.chipMinWidth, 48)

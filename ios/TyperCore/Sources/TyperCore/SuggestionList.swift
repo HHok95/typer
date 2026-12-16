@@ -5,10 +5,10 @@ import Foundation
 /// A touch inside the list belongs to the list. A lift inserts the row. A vertical drag scrolls.
 /// How long the finger stays down does not matter, so a slow tap does not open the key underneath.
 public struct SuggestionList: Equatable {
-    public static let rowHeight: CGFloat = 48
+    public static let rowHeight: CGFloat = 44
     /// Travel below this stays a tap. At this distance the finger is scrolling.
     public static let dragStart: CGFloat = 12
-    /// 3.5 rows. The fourth row is cut so the card shows that it scrolls, and it stops above the bottom key row.
+    /// 3.5 rows of 44 pt. The card shows three rows and the top half of the fourth.
     public static let cardHeight: CGFloat = 154
     /// The card hangs just inside the left edge, under the count chip.
     public static let cardInset: CGFloat = 6
@@ -136,8 +136,6 @@ public enum SuggestionBar {
     public static let chipMinHeight: CGFloat = 44
     /// Space between a cell's text and the rule on each side.
     public static let cellPadding: CGFloat = 12
-    /// After the second cell is gone, the top candidate may use this share of the leftover width.
-    public static let topShare: CGFloat = 0.6
 
     /// Idle, the typing order, or the open-list order.
     /// Pass `barWidth` while a word has candidates. The default width fits every typing cell.
@@ -166,7 +164,8 @@ public enum SuggestionBar {
 
     /// Chip, then the quoted text, the top candidate, and the second candidate when the top fits its cell.
     /// The chip is never narrower than `chipMinWidth`. If the top text is wider than the padded third,
-    /// at any bar width, the second cell drops first. The top cell then grows, up to `topShare`.
+    /// at any bar width, the second cell drops. The quote and the top keep those equal thirds, so the
+    /// top stays in the middle cell instead of sliding to the trailing edge.
     public static func typingFrames(barWidth: CGFloat, chip: CGFloat, quoted: CGFloat, top: CGFloat,
                                     second: CGFloat, divider: CGFloat, hasSecond: Bool) -> [SlotFrame] {
         _ = quoted
@@ -181,14 +180,10 @@ public enum SuggestionBar {
                 SlotFrame(slot: .secondCandidate, width: rest - third - third),
             ]
         }
-        let rest = max(0, barWidth - chipW - 2 * divider)
-        let half = rest / 2
-        let needed = top + cellPadding * 2
-        let topW = top <= contentWidth(half) ? half : min(needed, rest * topShare)
         return [
             SlotFrame(slot: .count, width: chipW),
-            SlotFrame(slot: .quotedInput, width: max(0, rest - topW)),
-            SlotFrame(slot: .topCandidate, width: topW),
+            SlotFrame(slot: .quotedInput, width: third),
+            SlotFrame(slot: .topCandidate, width: third),
         ]
     }
 
@@ -212,9 +207,19 @@ public enum SuggestionBar {
         max(0, cell - cellPadding * 2)
     }
 
-    /// A short rule sits between every pair of cells, in idle and while typing.
+    /// A short rule sits between typing cells, including the chip and the quoted text.
+    /// The idle bar has the same spacing and no rules.
     public static func showsDivider(between a: BarSlot, and b: BarSlot) -> Bool {
-        _ = (a, b)
-        return true
+        a.isTyping && b.isTyping
+    }
+}
+
+extension BarSlot {
+    /// Count, quoted text, and candidates. Idle toggles, the hint, and the clipboard are not typing cells.
+    var isTyping: Bool {
+        switch self {
+        case .count, .quotedInput, .topCandidate, .secondCandidate: return true
+        case .englishToggle, .khmerToggle, .clipboard, .hint, .paste, .resting: return false
+        }
     }
 }

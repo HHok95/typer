@@ -114,7 +114,9 @@ struct KeyboardView: View {
 
     @ViewBuilder private func barSlot(_ slot: BarSlot, width: CGFloat?) -> some View {
         if let width {
-            slotBody(slot).frame(width: width, height: model.metrics.barHeight + model.metrics.barGap)
+            slotBody(slot)
+                .frame(width: width, height: model.metrics.barHeight + model.metrics.barGap, alignment: .center)
+                .clipped()
         } else {
             slotBody(slot)
         }
@@ -128,17 +130,30 @@ struct KeyboardView: View {
         case .khmerToggle:
             modeButton("ក", selected: model.layout == .khmer, enabled: model.canSwitch, onKhmerScript)
                 .accessibilityLabel("Khmer letters")
-        case .secondCandidate, .topCandidate, .quotedInput:
+        case .topCandidate:
+            let item = candidateItem(slot)
+            HStack(spacing: 0) {
+                Spacer(minLength: SuggestionBar.cellPadding)
+                Text(item.text)
+                    .font(.system(size: 17))
+                    .foregroundColor(palette.label)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    .multilineTextAlignment(.center)
+                Spacer(minLength: SuggestionBar.cellPadding)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .contentShape(Rectangle())
+            .onTouchUp { if item.enabled { item.action() } }
+        case .secondCandidate, .quotedInput:
             let item = candidateItem(slot)
             Text(item.text)
                 .font(.system(size: 17))
                 .foregroundColor(palette.label)
                 .lineLimit(1)
-                .minimumScaleFactor(slot == .topCandidate ? 0.5 : 1)
                 .truncationMode(slot == .quotedInput ? .middle : .tail)
-                .multilineTextAlignment(slot == .topCandidate ? .center : .leading)
                 .padding(.horizontal, SuggestionBar.cellPadding)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: slot == .topCandidate ? .center : .leading)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
                 .onTouchUp { if item.enabled { item.action() } }
         case .count:
@@ -224,7 +239,7 @@ struct KeyboardView: View {
             .accessibilityLabel("Clipboard")
     }
 
-    /// A 154 pt card under the chip, three rows and the top of the fourth. The touch layer scrolls and picks.
+    /// A 154 pt card under the chip. Three rows show, and the top half of the fourth. The touch layer scrolls and picks.
     /// A tap outside the card closes it and does not type.
     private func suggestionList(width: CGFloat) -> some View {
         let frame = SuggestionList.frame(metrics: model.metrics, keyboardHeight: model.height, width: width)
