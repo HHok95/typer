@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 @main
 struct KhmerSwiftApp: App {
@@ -223,8 +224,46 @@ private struct Copy {
         done: "Done")
 }
 
+/// A try field whose keyboard is KeyboardViewController, in this process.
+/// The system keyboard and Settings are not involved. The controller writes through the text field's proxy.
+private struct EmbeddedKeyboardField: UIViewRepresentable {
+    @Binding var text: String
+
+    func makeUIView(context: Context) -> UITextField {
+        let field = UITextField()
+        field.font = .systemFont(ofSize: 20)
+        field.textColor = .label
+        field.tintColor = .label
+        field.accessibilityIdentifier = "try-field"
+        field.autocorrectionType = .no
+        field.spellCheckingType = .no
+        field.smartQuotesType = .no
+        field.smartDashesType = .no
+        field.inputViewController = KeyboardViewController()
+        field.addTarget(context.coordinator, action: #selector(Coordinator.changed(_:)), for: .editingChanged)
+        return field
+    }
+
+    func updateUIView(_ field: UITextField, context: Context) {
+        // Leave the field alone while it is being typed into. A SwiftUI refresh would otherwise
+        // put the stale binding back and wipe the word the keyboard just inserted.
+        guard !field.isFirstResponder, field.text != text else { return }
+        field.text = text
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(text: $text) }
+
+    final class Coordinator: NSObject {
+        @Binding var text: String
+        init(text: Binding<String>) { _text = text }
+        @objc func changed(_ field: UITextField) { text = field.text ?? "" }
+    }
+}
+
 struct SetupView: View {
     @State private var text = ""
+    /// UI tests pass this so the try field hosts the keyboard in this process.
+    private var embedKeyboard: Bool { ProcessInfo.processInfo.arguments.contains("-embed-keyboard") }
     @FocusState private var typing: Bool
     @AppStorage("khmer", store: UserDefaults(suiteName: "group.com.hok.khmerswift")) private var khmer = true  // shared: the keyboard's tips follow it
     /// Shared with the Keyboard (settings only, same key as TyperCore's ClipSettings); on unless turned off.
@@ -440,14 +479,20 @@ struct SetupView: View {
                             .allowsHitTesting(false)
                             .accessibilityHidden(true)
                     }
-                    TextField("", text: $text, axis: .vertical)
-                        .font(.system(size: 20))
-                        .foregroundColor(Home.ink)
-                        .lineLimit(2...5)
-                        .accessibilityIdentifier("try-field")
-                        .focused($typing)
-                        .tint(Home.ink)
-                        .accessibilityLabel(copy.tryHere)
+                    if embedKeyboard {
+                        EmbeddedKeyboardField(text: $text)
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .accessibilityLabel(copy.tryHere)
+                    } else {
+                        TextField("", text: $text, axis: .vertical)
+                            .font(.system(size: 20))
+                            .foregroundColor(Home.ink)
+                            .lineLimit(2...5)
+                            .accessibilityIdentifier("try-field")
+                            .focused($typing)
+                            .tint(Home.ink)
+                            .accessibilityLabel(copy.tryHere)
+                    }
                 }
                 .padding(16)
                 .frame(maxWidth: .infinity, minHeight: 56, alignment: .topLeading)

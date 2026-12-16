@@ -15,13 +15,26 @@ targets:
   KhmerSwift:
     type: application
     platform: iOS
-    sources: [App]
+    # The keyboard sources let a UI test host KeyboardViewController on the try field.
+    # The home screen uses that only when launched with -embed-keyboard.
+    sources:
+      - App
+      - path: Keyboard
+        excludes:
+          - Info.plist
+          - KhmerSwiftKeyboard.entitlements
+      - TyperCore/Sources/TyperCore
+      - path: ../build/ios/data
+        type: folder
+        buildPhase: resources
     entitlements:
       path: App/KhmerSwift.entitlements
       properties:
         com.apple.security.application-groups: [group.com.hok.khmerswift]
     dependencies:
       - target: KhmerSwiftKeyboard
+      - framework: ../build/ios/Typer.xcframework
+        embed: false
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.hok.khmerswift
