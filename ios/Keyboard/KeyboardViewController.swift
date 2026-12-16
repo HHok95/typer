@@ -22,20 +22,6 @@ final class KeyboardModel: ObservableObject {
     @Published var suggestions: [String] = []
     /// English mode: the word before the caret, then up to two iOS completions or fixes for it; empty hides them.
     @Published var englishWords: [String] = []
-    /// The Emoji panel is open in place of the keys; `emojiSections` is what it shows, fixed while open.
-    @Published var showEmoji = false
-    var emojiSections: [EmojiSection] = []
-    var emojiTones: (String) -> [String] = { _ in [] }
-    var emojiDisplay: (String) -> String = { $0 }
-    var emojiSearch: (String) -> [String] = { _ in [] }
-    /// Search mode: the Sing letter keys under a field and a results row. Keys edit `emojiQuery`, never the Host app.
-    @Published var emojiSearching = false
-    @Published var emojiQuery = ""
-    /// Recents (as of opening) for an empty query, else the matches.
-    var emojiResults: [String] {
-        emojiQuery.trimmingCharacters(in: .whitespaces).isEmpty
-            ? emojiSections.first { $0.title == "Recently Used" }?.emoji ?? [] : Array(emojiSearch(emojiQuery).prefix(50))
-    }
     /// The Clipboard panel is open in place of the keys; `clips` is what it shows, fixed while open.
     @Published var showClipboard = false
     @Published var clips: [Clip] = []
@@ -77,34 +63,16 @@ final class KeyboardModel: ObservableObject {
     enum Shift { case off, once, lock }
     typealias Page = KeyPage
 
-    /// The one layout both the drawn keys and the touch layer use. Empty while a panel replaces the keys.
+    /// The one layout both the drawn keys and the touch layer use. Empty while the clipboard panel replaces the keys.
     func keys(width: CGFloat) -> [Key] {
-        if emojiSearching { return searchKeys(width: width) }
-        if showEmoji || showClipboard { return [] }
+        if showClipboard { return [] }
         return KeyLayout.keys(width: width, page: page, upper: shift != .off && !form.isPad, globe: needsGlobe,
                               khmer: layout == .khmer, form: form, metrics: metrics)
     }
 
-    /// English letters, lowercase, below the field and results row. No emoji key, so space grows over its place.
-    private func searchKeys(width: CGFloat) -> [Key] {
-        let m = metrics
-        let keys = KeyLayout.keys(width: width, page: .letters, upper: false, globe: false, metrics: m)
-        guard let page = keys.first(where: { $0.action == .page }) else { return [] }
-        let top = m.topClearance + EmojiSearchBar.fieldHeight + 4 + EmojiSearchBar.resultsHeight + 4
-        let gap = m.rowGap
-        let keyHeight = min(m.keyHeight, (height - 4 - top - 3 * gap) / 4)
-        let keysTop = height - 4 - 4 * keyHeight - 3 * gap
-        return keys.filter { $0.action != .emoji }.map { k in
-            let row = ((k.rect.minY - m.strip) / (m.keyHeight + m.rowGap)).rounded()
-            var r = CGRect(x: k.rect.minX, y: keysTop + row * (keyHeight + gap), width: k.rect.width, height: keyHeight)
-            if k.action == .space { r = CGRect(x: page.rect.maxX + m.gap, y: r.minY, width: r.maxX - page.rect.maxX - m.gap, height: r.height) }
-            return Key(action: k.action, rect: r)
-        }
-    }
-
-    /// Khmer letters take one row more. The emoji panel and its search use that taller frame too.
+    /// Khmer letters take one row more.
     var height: CGFloat {
-        let extra = showEmoji || emojiSearching || (layout == .khmer && page == .letters && !form.isPad)
+        let extra = layout == .khmer && page == .letters && !form.isPad
         return metrics.height(extraRow: extra)
     }
 
@@ -174,13 +142,6 @@ final class KeyboardViewController: UIInputViewController {
         return c
     }()
 
-    /// nil if the bundled data won't load: the emoji key then does nothing.
-    private lazy var emojiCatalog: EmojiCatalog? = {
-        let url = URL(fileURLWithPath: Bundle.main.resourcePath! + "/data/emoji.json")
-        let max = EmojiCatalog.maxEmojiVersion(iOS: ProcessInfo.processInfo.operatingSystemVersion)
-        return (try? Data(contentsOf: url)).flatMap { try? EmojiCatalog(data: $0, maxVersion: max, store: UserDefaultsEmojiStore(.standard)) }
-    }()
-
     override func loadView() { view = ClickInputView(frame: .zero, inputViewStyle: .keyboard) }
 
     /// Key touch-down feedback. Both need Full Access; without it we stay silent.
@@ -211,7 +172,6 @@ final class KeyboardViewController: UIInputViewController {
                 onPaste: { [unowned self] in
                     if let t = model.fresh ?? readPending() { clipPicked(t) } else { updateFresh() }
                 },
-                onEmoji: { [unowned self] in emojiPicked($0) },
                 onClip: { [unowned self] in clipPicked($0) },
                 onClearClips: { [unowned self] in keyFeedback(); clipList.clearAll(); model.clips = clipList.list(now: Date()); updateFresh() },
                 onPinClip: { [unowned self] c in
@@ -220,11 +180,7 @@ final class KeyboardViewController: UIInputViewController {
                     model.clips = clipList.list(now: Date())
                     updateFresh()
                 },
-                onHold: { [unowned self] in emojiHeld($0) },
-                onSearch: { [unowned self] in keyFeedback(); model.emojiQuery = ""; model.emojiSearching = true },
-                onGlobe: { [unowned self] in advanceToNextInputMode() },
-                onLetters: { [unowned self] in keyFeedback(); model.showEmoji = false; model.page = .letters; refresh() },  // refresh: back to the layout's height
-                onDelete: { [unowned self] in keyFeedback(); textDocumentProxy.deleteBackward() }))  // a grapheme, ZWJ emoji included
+            ))
         self.hosting = hosting
         hosting.view.translatesAutoresizingMaskIntoConstraints = false
         hosting.view.clipsToBounds = true  // nothing left drawn outside when the height shrinks (Khmer layout -> Latin)
@@ -243,7 +199,7 @@ final class KeyboardViewController: UIInputViewController {
         layer.press = { [unowned self] in keyFeedback() }
         layer.fire = { [unowned self] in fire($0) }
         layer.pressedChanged = { [unowned self] in if model.pressed != $0 { model.pressed = $0 } }
-        layer.canTrackpad = { [unowned self] in !model.showEmoji && !model.emojiSearching }
+        layer.canTrackpad = { true }
         layer.cursorModeStarted = { [unowned self] in
             keyFeedback()
             withAnimation(.easeInOut(duration: 0.15)) { model.trackpad = true }
@@ -357,7 +313,6 @@ final class KeyboardViewController: UIInputViewController {
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         _ = composer.fieldEnded()
-        model.showEmoji = false; model.emojiSearching = false; model.emojiQuery = ""  // reopens on the letters
         model.showClipboard = false
         hintCounted = false
         freshTimer?.cancel()
@@ -436,11 +391,6 @@ final class KeyboardViewController: UIInputViewController {
 
     /// A key fired by the touch layer.
     private func fire(_ action: KeyAction) {
-        if model.emojiSearching {
-            searchKey(action)
-            heightConstraint.constant = model.height
-            return
-        }
         model.showClipboard = false
         func type(_ c: String) { handle(composer.key(c), else: { textDocumentProxy.insertText(c) }) }
         func backToLetters() {
@@ -466,7 +416,6 @@ final class KeyboardViewController: UIInputViewController {
         case .shift: model.shiftTapped()
         case .symbols: model.page = model.page == .numbers ? .symbols : .numbers
         case .page: model.page = model.page == .letters ? .numbers : .letters
-        case .emoji: openEmoji()
         case .globe: advanceToNextInputMode()
         case .dismiss: dismissKeyboard()
         }
@@ -522,29 +471,6 @@ final class KeyboardViewController: UIInputViewController {
         } else if !composer.deleteWord() {
             textDocumentProxy.deleteBackward()
         }
-        refresh(afterKey: true)
-    }
-
-    /// While searching, keys edit the query only; return and ABC go back to the grid.
-    private func searchKey(_ action: KeyAction) {
-        switch action {
-        case .char(let c): model.emojiQuery += c
-        case .space: model.emojiQuery += " "
-        case .backspace: model.emojiQuery = String(model.emojiQuery.dropLast())
-        case .returnKey, .page: model.emojiSearching = false
-        default: break
-        }
-    }
-
-    /// Commits the top Suggestion (no learning) and swaps the keys for the Emoji panel.
-    private func openEmoji() {
-        guard let catalog = emojiCatalog else { return }
-        _ = composer.commitTop()
-        model.emojiSections = catalog.sections
-        model.emojiTones = { [unowned catalog] in catalog.tones(for: $0) }
-        model.emojiDisplay = { [unowned catalog] in catalog.display($0) }
-        model.emojiSearch = { [unowned catalog] in catalog.search($0) }
-        model.showEmoji = true
         refresh(afterKey: true)
     }
 
@@ -618,30 +544,6 @@ final class KeyboardViewController: UIInputViewController {
     private var freshTimer: DispatchWorkItem?
     private var wiped = false
 
-    /// An emoji's skin tones in the keyboard's long-press panel, as on a Khmer key: the highlighted one goes in on release.
-    private func emojiHeld(_ h: EmojiHold) {
-        switch h {
-        case .began(let options, let current, let cell):
-            let p = LongPressPanel(options: options, above: view.convert(cell, from: nil), width: view.bounds.width)
-            model.panel = p
-            model.panelSelected = options.firstIndex(of: current) ?? 0
-            keyFeedback()
-        case .moved(let at):
-            if let p = model.panel { model.panelSelected = p.index(at: view.convert(at, from: nil).x) }
-        case .ended:
-            if let p = model.panel, p.options.indices.contains(model.panelSelected) { emojiPicked(p.options[model.panelSelected]) }
-            model.panel = nil
-        case .cancelled:
-            model.panel = nil
-        }
-    }
-
-    private func emojiPicked(_ e: String) {
-        keyFeedback()
-        handle(composer.key(e), else: { textDocumentProxy.insertText(e) })
-        emojiCatalog?.pick(e)
-    }
-
     /// EN in the bar. From the Khmer layout this returns to Sing and turns English on.
     /// Turning English on retires the hint for good.
     private func englishTapped() {
@@ -709,7 +611,7 @@ final class KeyboardViewController: UIInputViewController {
     private func refreshHint() {
         let offer = composer.layout == .sing && composer.mode != "EN" && composer.canToggle
             && composer.typed.isEmpty && model.fresh == nil && !model.freshPending
-            && !model.showClipboard && !model.showEmoji && !model.emojiSearching
+            && !model.showClipboard
             && model.englishWords.isEmpty && hintRecord.visible
         model.hint = offer ? BarHint.text(khmer: model.tipKhmer) : nil
     }

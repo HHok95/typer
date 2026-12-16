@@ -18,7 +18,7 @@ public enum KeyForm: Equatable {
 
 public enum KeyAction: Hashable {
     case char(String)
-    case shift, symbols, page, emoji, backspace, globe, space, returnKey
+    case shift, symbols, page, backspace, globe, space, returnKey
     case dismiss
 }
 
@@ -337,20 +337,17 @@ public enum KeyLayout {
 
         let blockEnd = left + 2.5 * pitch - gap
         let returnStart = left + (form == .webSearch ? 8.25 : 7.5) * pitch
-        var block: [KeyAction] = [.page]
-        if globe { block.append(.globe) }
-        // Stock keeps a small emoji key beside 123 even when the globe is drawn below the row.
-        // 123 and emoji share that block, so each is narrower than return.
-        if !globe { block.append(.emoji) }
-        let blockW = (blockEnd - left - CGFloat(block.count - 1) * gap) / CGFloat(max(block.count, 1))
+        var lead: [KeyAction] = [.page]
+        if globe { lead.append(.globe) }
+        // No emoji key. Without a globe, 123 keeps the width it had beside that key
+        // and the space bar takes the rest of the left block. With a globe, 123 and
+        // the globe share the block and the space bar starts at the next gap.
+        let slots = globe ? lead.count : 2
+        let blockW = (blockEnd - left - CGFloat(slots - 1) * gap) / CGFloat(slots)
         var x = left
-        for action in block {
+        for action in lead {
             add(&out, action, x, y, blockW, h)
             x += blockW + gap
-        }
-        if globe {
-            add(&out, .emoji, x, y, letter, h)
-            x += letter + gap
         }
         var spaceEnd = min(returnStart, right) - gap
         if form == .webSearch {
@@ -372,7 +369,6 @@ public enum KeyLayout {
                                            form: KeyForm, column: CGFloat, padDocked: Bool) {
         var lead: [KeyAction] = [.page]
         if globe { lead.append(.globe) }
-        lead.append(.emoji)
         for (i, action) in lead.enumerated() {
             let x = left + CGFloat(i) * pitch
             add(&out, action, x, y, letter, h)
@@ -397,7 +393,6 @@ public enum KeyLayout {
                                       form: KeyForm, padDocked: Bool) {
         var fixed: [(KeyAction, CGFloat)] = [(.page, mod)]
         if globe { fixed.append((.globe, mod)) }
-        if form != .url { fixed.append((.emoji, mod)) }
         switch form {
         case .email:
             fixed.append((.char("@"), letter))
@@ -513,7 +508,7 @@ public struct LongPressPanel: Equatable {
         self.init(options: own + key.longPress, above: key.rect, width: width)
     }
 
-    /// The same panel above any rect, e.g. an emoji in the Emoji panel (its skin tones).
+    /// The same panel above any rect.
     public init(options: [String], above r: CGRect, width: CGFloat) {
         self.options = options
         let cw = r.width + 8

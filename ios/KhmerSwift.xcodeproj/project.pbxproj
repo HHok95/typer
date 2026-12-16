@@ -20,10 +20,8 @@
 		9748CD8C3BA3F056940481D6 /* Composer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3260BD2ECA2A3AA77B039374 /* Composer.swift */; };
 		9B15F7B2464138A09068C568 /* Settings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 708F43B826D43557D527D7FD /* Settings.swift */; };
 		B81627ED5E0088F2EE697C10 /* CursorDrag.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D443A63E4293F6325E45551 /* CursorDrag.swift */; };
-		B93E8F173EFE61A224700C8E /* EmojiPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3C4BACC75A865F9D4505810 /* EmojiPanel.swift */; };
 		D0ABF6BDE216E8C6049A6C18 /* KhmerKeys.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D18E9E2D6F40DA509638C36 /* KhmerKeys.swift */; };
 		DCEE8C73774FC79C3F9C1AB0 /* KeyboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BD512D6D978F97487669D6E /* KeyboardView.swift */; };
-		E5F055379E5B4E1652626FC4 /* EmojiCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C1B675E8D2F190EC4243CBB /* EmojiCatalog.swift */; };
 		EC9A2DA8CFF3F4AF4373A9DA /* KhmerSwiftKeyboard.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A92DD642FA59F160E40D71AF /* KhmerSwiftKeyboard.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		FC0D3E8532F93D99E7C60F46 /* AutoCap.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3EB35FED99FC96F8864B5851 /* AutoCap.swift */; };
 /* End PBXBuildFile section */
@@ -62,7 +60,6 @@
 		2FAE5EBA37FCE3CAB1237384 /* Typer.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = Typer.xcframework; path = ../build/ios/Typer.xcframework; sourceTree = "<group>"; };
 		3260BD2ECA2A3AA77B039374 /* Composer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Composer.swift; sourceTree = "<group>"; };
 		340F33906B88BFDED2EB29EE /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
-		3C1B675E8D2F190EC4243CBB /* EmojiCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmojiCatalog.swift; sourceTree = "<group>"; };
 		3D443A63E4293F6325E45551 /* CursorDrag.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CursorDrag.swift; sourceTree = "<group>"; };
 		3EB35FED99FC96F8864B5851 /* AutoCap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AutoCap.swift; sourceTree = "<group>"; };
 		458250C8701710F7973DC1CF /* TouchLayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TouchLayer.swift; sourceTree = "<group>"; };
@@ -75,7 +72,6 @@
 		A92DD642FA59F160E40D71AF /* KhmerSwiftKeyboard.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = KhmerSwiftKeyboard.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		C344E890F40E1B619B5BAC6D /* KeyLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyLayout.swift; sourceTree = "<group>"; };
 		C4E71613BB4EF671F19668E7 /* ClipList.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipList.swift; sourceTree = "<group>"; };
-		D3C4BACC75A865F9D4505810 /* EmojiPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmojiPanel.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -97,7 +93,6 @@
 				C4E71613BB4EF671F19668E7 /* ClipList.swift */,
 				3260BD2ECA2A3AA77B039374 /* Composer.swift */,
 				3D443A63E4293F6325E45551 /* CursorDrag.swift */,
-				3C1B675E8D2F190EC4243CBB /* EmojiCatalog.swift */,
 				0B88DD637079C92960811BA1 /* Engine.swift */,
 				C344E890F40E1B619B5BAC6D /* KeyLayout.swift */,
 				5D18E9E2D6F40DA509638C36 /* KhmerKeys.swift */,
@@ -111,7 +106,6 @@
 		546A99C3629463BE568E6B12 /* Keyboard */ = {
 			isa = PBXGroup;
 			children = (
-				D3C4BACC75A865F9D4505810 /* EmojiPanel.swift */,
 				340F33906B88BFDED2EB29EE /* Info.plist */,
 				0BD512D6D978F97487669D6E /* KeyboardView.swift */,
 				A8F898122321C27491A7557E /* KeyboardViewController.swift */,
@@ -277,8 +271,6 @@
 				8A103223D7FBA23F86896563 /* ClipList.swift in Sources */,
 				9748CD8C3BA3F056940481D6 /* Composer.swift in Sources */,
 				B81627ED5E0088F2EE697C10 /* CursorDrag.swift in Sources */,
-				E5F055379E5B4E1652626FC4 /* EmojiCatalog.swift in Sources */,
-				B93E8F173EFE61A224700C8E /* EmojiPanel.swift in Sources */,
 				64E39B808EE3A35CA08D3BC7 /* Engine.swift in Sources */,
 				0CEB94D6A8B27FF04D280788 /* KeyLayout.swift in Sources */,
 				DCEE8C73774FC79C3F9C1AB0 /* KeyboardView.swift in Sources */,
