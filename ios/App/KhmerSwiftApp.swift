@@ -226,11 +226,17 @@ private struct Copy {
 
 /// A try field whose keyboard is KeyboardViewController, in this process.
 /// The system keyboard and Settings are not involved. The controller writes through the text field's proxy.
+/// iOS 27 makes `inputViewController` get-only, so the field returns the controller from an override.
+private final class EmbeddedKeyboardFieldView: UITextField {
+    private let keyboard = KeyboardViewController()
+    override var inputViewController: UIInputViewController? { keyboard }
+}
+
 private struct EmbeddedKeyboardField: UIViewRepresentable {
     @Binding var text: String
 
-    func makeUIView(context: Context) -> UITextField {
-        let field = UITextField()
+    func makeUIView(context: Context) -> EmbeddedKeyboardFieldView {
+        let field = EmbeddedKeyboardFieldView()
         field.font = .systemFont(ofSize: 20)
         field.textColor = .label
         field.tintColor = .label
@@ -239,12 +245,11 @@ private struct EmbeddedKeyboardField: UIViewRepresentable {
         field.spellCheckingType = .no
         field.smartQuotesType = .no
         field.smartDashesType = .no
-        field.inputViewController = KeyboardViewController()
         field.addTarget(context.coordinator, action: #selector(Coordinator.changed(_:)), for: .editingChanged)
         return field
     }
 
-    func updateUIView(_ field: UITextField, context: Context) {
+    func updateUIView(_ field: EmbeddedKeyboardFieldView, context: Context) {
         // Leave the field alone while it is being typed into. A SwiftUI refresh would otherwise
         // put the stale binding back and wipe the word the keyboard just inserted.
         guard !field.isFirstResponder, field.text != text else { return }
