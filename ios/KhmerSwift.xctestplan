@@ -1,0 +1,62 @@
+{
+  "configurations": [
+    {
+      "id": "A1B2C3D4-E5F6-4789-A111-000000000001",
+      "name": "Light",
+      "options": {
+        "environmentVariableEntries": [
+          {
+            "key": "APPEARANCE",
+            "value": "light"
+          }
+        ],
+        "userInterfaceStyle": "Light"
+      }
+    },
+    {
+      "id": "A1B2C3D4-E5F6-4789-A111-000000000002",
+      "name": "Dark",
+      "options": {
+        "environmentVariableEntries": [
+          {
+            "key": "APPEARANCE",
+            "value": "dark"
+          }
+        ],
+        "userInterfaceStyle": "Dark"
+      }
+    }
+  ],
+  "defaultOptions": {
+    "targetForVariableExpansion": {
+      "containerPath": "container:KhmerSwift.xcodeproj",
+      "identifier": "STAMP",
+      "name": "KhmerSwift"
+    }
+  },
+  "testTargets": [
+    {
+      "target": {
+        "containerPath": "container:KhmerSwift.xcodeproj",
+        "identifier": "STAMP",
+        "name": "KhmerSwiftShots"
+      }
+    },
+    {
+      "target": {
+        "containerPath": "container:KhmerSwift.xcodeproj",
+        "identifier": "STAMP",
+        "name": "KhmerSwiftSystemShots"
+      }
+    },
+    {
+      "parallelizable": false,
+      "target": {
+        "containerPath": "container:KhmerSwift.xcodeproj",
+        "identifier": "STAMP",
+        "name": "KhmerSwiftUITests"
+      }
+    }
+  ],
+  "version": 1
+}

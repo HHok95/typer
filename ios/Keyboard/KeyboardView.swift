@@ -145,6 +145,9 @@ struct KeyboardView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .contentShape(Rectangle())
+            .accessibilityElement(children: .ignore)
+            .accessibilityIdentifier("suggestion-slot-1")
+            .accessibilityLabel(item.text)
             .onTouchUp { if item.enabled { item.action() } }
         case .secondCandidate, .quotedInput:
             let item = candidateItem(slot)
@@ -227,6 +230,7 @@ struct KeyboardView: View {
             model.showAll.toggle()
             model.listOffset = 0
         }
+        .accessibilityIdentifier("suggestion-count")
         .accessibilityLabel("\(model.suggestions.count) suggestions")
     }
 
@@ -280,6 +284,7 @@ struct KeyboardView: View {
             }
         }
         .accessibilityElement(children: .ignore)
+        .accessibilityIdentifier("suggestion-row-\(number)")
         .accessibilityLabel("\(number), \(word)")
         .accessibilityAddTraits(.isButton)
     }

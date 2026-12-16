@@ -415,6 +415,11 @@ extension KeyLayoutTests {
         let bottomRow = keys.map(\.rect.minY).max() ?? 0
         XCTAssertLessThan(frame.maxY, bottomRow)
         XCTAssertEqual(SuggestionList.cornerRadius, 12, accuracy: 0.01)
+        let row = SuggestionList.rowFrame(index: 1, in: frame, offset: 0)
+        XCTAssertEqual(row.height, SuggestionList.rowHeight, accuracy: 0.01)
+        XCTAssertEqual(row.height, 44, accuracy: 0.01)
+        XCTAssertEqual(row.minY, frame.minY + 44, accuracy: 0.01)
+        XCTAssertTrue(frame.contains(CGPoint(x: row.midX, y: row.midY)), "row 2 sits inside the 154 pt card")
     }
 
     /// Idle and typing. The typing cells come from the measured widths.

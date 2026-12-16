@@ -38,6 +38,15 @@ public struct SuggestionList: Equatable {
         return CGRect(x: cardInset, y: metrics.strip, width: max(0, width * widthRatio), height: h)
     }
 
+    /// One list row in the card. `index` is zero based. The height is `rowHeight`, including for the accessibility element.
+    public static func rowFrame(index: Int, in list: CGRect, offset: CGFloat) -> CGRect {
+        CGRect(
+            x: list.minX,
+            y: list.minY + CGFloat(index) * rowHeight - offset,
+            width: list.width,
+            height: rowHeight)
+    }
+
     public var maxOffset: CGFloat {
         max(0, CGFloat(count) * Self.rowHeight - viewport)
     }

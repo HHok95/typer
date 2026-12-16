@@ -125,12 +125,15 @@ final class KeyboardViewController: UIInputViewController {
     private var clipboardOn: Bool { hasFullAccess && ClipSettings.isOn(UserDefaults(suiteName: ClipSettings.group)) }
     private var heightConstraint: NSLayoutConstraint!
     private var hosting: UIHostingController<KeyboardView>?
+    private var touchLayer: TouchLayer?
     private var hintRecord = HintRecord.load()
     private var hintCounted = false
     private var periodOn = true
     private var lastKeyboardType: UIKeyboardType?
     private static var sharedEngine: Engine?
     private static let engineQueue = Scheduler.background()  // the shared engine is not thread-safe: one queue for every controller
+    /// Set before the view loads. Keys then write here instead of the system document proxy.
+    var hostedProxy: TextProxy?
     private lazy var composer: Composer = {
         let userDir = Self.applicationSupportDirectory()?.path
         if userDir == nil { Logger(subsystem: "com.hok.khmerswift.keyboard", category: "engine").error("no Application Support dir, Learning disabled") }
@@ -140,7 +143,8 @@ final class KeyboardViewController: UIInputViewController {
         Self.sharedEngine = engine
         // load failure: an empty Suggester, the keyboard still types Latin
         let suggester: Suggester = engine.loaded ? engine : NoSuggestions()
-        let c = Composer(engine: suggester, proxy: ProxyAdapter { [unowned self] in textDocumentProxy }, scheduler: Self.engineQueue,
+        let proxy: TextProxy = hostedProxy ?? ProxyAdapter { [unowned self] in self.textDocumentProxy }
+        let c = Composer(engine: suggester, proxy: proxy, scheduler: Self.engineQueue,
                          layout: UserDefaults.standard.string(forKey: "layout").flatMap(Composer.Layout.init) ?? .sing)
         c.onSuggestions = { [unowned self] in  // results arrive after the key
             model.suggestions = composer.suggestions
@@ -149,7 +153,21 @@ final class KeyboardViewController: UIInputViewController {
         return c
     }()
 
-    override func loadView() { view = ClickInputView(frame: .zero, inputViewStyle: .keyboard) }
+    override func loadView() {
+        // UIInputView is omitted from the app's accessibility tree unless iOS has installed it as the
+        // system keyboard. The test draws this controller on the page, so that view class hid every
+        // key and suggestion from XCUITest (and app.keyboards did not see it either). The extension
+        // still uses UIInputView, which is what makes key clicks audible.
+        if hostedProxy != nil {
+            let plain = UIView(frame: .zero)
+            plain.isMultipleTouchEnabled = true
+            plain.isAccessibilityElement = false
+            plain.accessibilityIdentifier = "hosted-keyboard"
+            view = plain
+            return
+        }
+        view = ClickInputView(frame: .zero, inputViewStyle: .keyboard)
+    }
 
     /// Key touch-down feedback. Both need Full Access; without it we stay silent.
     /// The app's haptic setting (0 off ... 3 strong; medium is Apple's own softness), read as the keyboard appears.
@@ -207,6 +225,7 @@ final class KeyboardViewController: UIInputViewController {
             hosting.view.bottomAnchor.constraint(equalTo: view.bottomAnchor),
         ])
         let layer = TouchLayer()
+        touchLayer = layer
         layer.translatesAutoresizingMaskIntoConstraints = false
         layer.keys = { [unowned self] in model.keys(width: $0) }
         layer.press = { [unowned self] in keyFeedback() }
@@ -221,6 +240,8 @@ final class KeyboardViewController: UIInputViewController {
         layer.moveCursor = { [unowned self] in moveCaret(clusters: $0, lines: $1) }
         layer.panelChanged = { [unowned self] in model.panel = $0; model.panelSelected = $1 }
         layer.wordDelete = { [unowned self] in deleteWord() }
+        layer.suggestionWords = { [unowned self] in model.suggestions }
+        layer.spaceLabel = { [unowned self] in model.tipKhmer ? "ដកឃ្លា" : "space" }
         layer.suggestionFrame = { [unowned self] in
             guard model.showAll, !model.typed.isEmpty, !model.suggestions.isEmpty else { return nil }
             return SuggestionList.frame(metrics: model.metrics, keyboardHeight: model.height, width: self.view.bounds.width)
@@ -263,6 +284,103 @@ final class KeyboardViewController: UIInputViewController {
         }
     }
 
+    /// What the page host exposes to XCUITest. The nested SwiftUI keyboard is not in that tree, so the host
+    /// mirrors the keys, the centre suggestion, the count, and the open rows as its own elements.
+    func pageAccessItems() -> [(identifier: String, label: String, frame: CGRect)] {
+        guard let touch = touchLayer, view.bounds.width > 1 else { return [] }
+        var items = touch.pageAccessItems().map { item in
+            (identifier: item.identifier, label: item.label, frame: touch.convert(item.frame, to: view))
+        }
+        let width = view.bounds.width
+        if !model.typed.isEmpty {
+            let text = model.suggestions.first ?? model.typed
+            if !text.isEmpty, let slot = barSlotFrame(.topCandidate, width: width) {
+                items.append((identifier: "suggestion-slot-1", label: text, frame: slot))
+            }
+        }
+        if !model.typed.isEmpty, !model.suggestions.isEmpty, let button = barSlotFrame(.count, width: width) {
+            items.append((identifier: "suggestion-count", label: "\(model.suggestions.count) suggestions", frame: button))
+        }
+        return items
+    }
+
+    /// The count chip and the top candidate, in the same cells the bar draws. The count stays on the left.
+    private func barSlotFrame(_ slot: BarSlot, width: CGFloat) -> CGRect? {
+        let size = SuggestionBar.candidatePointSize
+        let quoted = "\u{201C}\(model.typed)\u{201D}"
+        let top = model.suggestions.first ?? ""
+        let second = model.suggestions.count > 1 ? model.suggestions[1] : ""
+        let chip = textWidth("\(max(model.suggestions.count, 1))", size: size) + 4 + 12 + SuggestionBar.cellPadding * 2
+        let divider = KeyStyle.hairline
+        let listOpen = model.showAll && !model.suggestions.isEmpty
+        let frames: [SlotFrame] = listOpen
+            ? SuggestionBar.openFrames(barWidth: width, chip: chip, divider: divider)
+            : SuggestionBar.typingFrames(
+                barWidth: width, chip: chip, quoted: textWidth(quoted, size: size), top: textWidth(top, size: size),
+                second: textWidth(second, size: size), divider: divider, hasSecond: model.suggestions.count > 1)
+        var x = CGFloat(0)
+        let bar = model.metrics.barHeight + model.metrics.barGap
+        for (i, frame) in frames.enumerated() {
+            if i > 0, SuggestionBar.showsDivider(between: frames[i - 1].slot, and: frame.slot) {
+                x += divider
+            }
+            if frame.slot == slot {
+                return CGRect(x: x, y: model.metrics.topClearance, width: max(frame.width, 1), height: bar)
+            }
+            x += frame.width
+        }
+        // The open card hides the top candidate. Keep the element on the quoted cell so the test can still read it.
+        if slot == .topCandidate, let quoted = frames.first(where: { $0.slot == .quotedInput }) {
+            var origin = CGFloat(0)
+            for frame in frames {
+                if frame.slot == .quotedInput { break }
+                origin += frame.width + divider
+            }
+            return CGRect(x: origin, y: model.metrics.topClearance, width: max(quoted.width, 1), height: bar)
+        }
+        return nil
+    }
+
+    private func textWidth(_ text: String, size: CGFloat) -> CGFloat {
+        let font = UIFont.systemFont(ofSize: size, weight: .regular)
+        return ceil((text as NSString).size(withAttributes: [.font: font]).width)
+    }
+
+    /// A tap on a page accessibility control. The control sits above the touch layer, so the touch never
+    /// reaches it. This runs the same key, count, or row action.
+    func pageAccessTapped(_ identifier: String) {
+        if identifier == "suggestion-count" {
+            model.showAll.toggle()
+            model.listOffset = 0
+            return
+        }
+        if identifier.hasPrefix("suggestion-row-"),
+           let number = Int(identifier.dropFirst("suggestion-row-".count)), number > 0 {
+            closeSuggestionList()
+            handle(composer.candidateTapped(number - 1))
+            return
+        }
+        if identifier == "suggestion-slot-1" {
+            if model.suggestions.isEmpty { handle(composer.rawLatin()) }
+            else { handle(composer.candidateTapped(0)) }
+            return
+        }
+        guard let action = touchLayer?.action(for: identifier) else { return }
+        // The candidate list is drawn over the keys. A tap on a row's centre lands on the key
+        // underneath (G is the centre of row 2), and that key was what the test ended up pressing.
+        if model.showAll, let frame = touchLayer?.frame(for: identifier) {
+            let y = frame.midY - model.metrics.strip
+            let list = SuggestionList(count: model.suggestions.count, offset: model.listOffset,
+                                      viewport: SuggestionList.viewport(metrics: model.metrics, keyboardHeight: model.height))
+            if let row = list.row(at: y) {
+                closeSuggestionList()
+                handle(composer.candidateTapped(row))
+                return
+            }
+        }
+        fire(action)
+    }
+
     /// Near the screen edges iOS holds a touch's start back while it checks for a system edge swipe: a tap still
     /// lands (start and end arrive together) but a long-press opened late. Keys want touches at once.
     override func viewDidAppear(_ animated: Bool) {
@@ -292,7 +410,8 @@ final class KeyboardViewController: UIInputViewController {
     /// The hosting controller gets that concrete style so SwiftUI redraws without a reload.
     private func pushAppearance() {
         guard view.window != nil, let hosting else { return }
-        let keyboard = textDocumentProxy.keyboardAppearance ?? .default
+        // On the app page the keyboard follows the page. The system proxy is only present in the extension.
+        let keyboard: UIKeyboardAppearance = hostedProxy == nil ? (textDocumentProxy.keyboardAppearance ?? .default) : .default
         let style = KeyboardChrome.resolve(keyboard: keyboard, trait: traitCollection.userInterfaceStyle)
         let forced = keyboard == .dark || keyboard == .light
         let parent: UIUserInterfaceStyle = forced ? style : .unspecified
@@ -310,7 +429,8 @@ final class KeyboardViewController: UIInputViewController {
         view.isOpaque = !clear
         hosting?.view.backgroundColor = color
         hosting?.view.isOpaque = !clear
-        guard clear else { return }
+        // Drawn on the app page. Clearing ancestors would wipe the page behind the keyboard.
+        guard clear, hostedProxy == nil else { return }
         var ancestor = view.superview
         while let current = ancestor {
             current.backgroundColor = .clear
@@ -360,6 +480,15 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func traitsChanged() {
+        if hostedProxy != nil {
+            model.autoCap = .sentences
+            model.returnProminent = false
+            model.returnLabel = "return"
+            _ = composer.fieldTraitsChanged(secure: false, type: .text)
+            model.clipboardAllowed = false
+            wordsAllowed = false
+            return
+        }
         let t = textDocumentProxy
         let type: FieldType
         switch t.keyboardType {
@@ -618,9 +747,18 @@ final class KeyboardViewController: UIInputViewController {
 
     private func refresh(afterKey: Bool = false) {
         let english = composer.layout == .sing && composer.mode == "EN"
-        let automatic = textDocumentProxy.enablesReturnKeyAutomatically ?? false
-        let before = (english || automatic) ? textDocumentProxy.documentContextBeforeInput : nil
-        let after = automatic ? textDocumentProxy.documentContextAfterInput : nil
+        let before: String?
+        let after: String?
+        let automatic: Bool
+        if hostedProxy != nil {
+            automatic = false
+            before = english ? hostedProxy?.documentContextBeforeInput : nil
+            after = nil
+        } else {
+            automatic = textDocumentProxy.enablesReturnKeyAutomatically ?? false
+            before = (english || automatic) ? textDocumentProxy.documentContextBeforeInput : nil
+            after = automatic ? textDocumentProxy.documentContextAfterInput : nil
+        }
         model.englishWords = english && wordsAllowed ? Self.englishWords(before: before, lexicon: lexicon.map(\.documentText)) : []
         model.typed = composer.typed
         model.suggestions = composer.suggestions
