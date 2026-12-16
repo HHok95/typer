@@ -406,9 +406,14 @@ extension KeyLayoutTests {
         XCTAssertEqual(frame.width, width * SuggestionList.widthRatio, accuracy: 0.01)
         XCTAssertLessThan(frame.maxX, width * 0.65)
         XCTAssertEqual(frame.minY, KeyMetrics.phone.strip, accuracy: 0.01)
-        XCTAssertEqual(frame.height, CGFloat(SuggestionList.visibleRows) * SuggestionList.rowHeight, accuracy: 0.01)
-        XCTAssertEqual(SuggestionList.visibleRows, 4)
-        XCTAssertGreaterThan(SuggestionList.cornerRadius, 0)
+        XCTAssertEqual(frame.height, SuggestionList.cardHeight, accuracy: 0.01)
+        XCTAssertEqual(SuggestionList.cardHeight, 154, accuracy: 0.01)
+        XCTAssertGreaterThan(frame.height, SuggestionList.rowHeight * 3)
+        XCTAssertLessThan(frame.height, SuggestionList.rowHeight * 4)
+        let keys = KeyLayout.keys(width: width, page: .letters, upper: false, globe: false)
+        let bottomRow = keys.map(\.rect.minY).max() ?? 0
+        XCTAssertLessThan(frame.maxY, bottomRow)
+        XCTAssertEqual(SuggestionList.cornerRadius, 12, accuracy: 0.01)
     }
 
     /// Idle and typing. The typing cells come from the measured widths.
@@ -435,33 +440,50 @@ extension KeyLayoutTests {
         let wide = SuggestionBar.typingFrames(barWidth: 393, chip: 40, quoted: 80, top: 70, second: 60, divider: 1, hasSecond: true)
         XCTAssertEqual(wide.map(\.slot), [.count, .quotedInput, .topCandidate, .secondCandidate])
         XCTAssertEqual(wide[0].width, SuggestionBar.chipMinWidth, accuracy: 0.01)
-        let rest = 393 - SuggestionBar.chipMinWidth - 1
-        XCTAssertEqual(wide[1].width, rest / 3, accuracy: 0.01)
-        XCTAssertEqual(wide[2].width, rest / 3, accuracy: 0.01)
+        let third = SuggestionBar.textCell(barWidth: 393, chipW: SuggestionBar.chipMinWidth, divider: 1, textCount: 3)
+        XCTAssertEqual(wide[1].width, third, accuracy: 0.01)
+        XCTAssertEqual(wide[2].width, third, accuracy: 0.01)
+        XCTAssertLessThanOrEqual(70, SuggestionBar.contentWidth(third))
+
+        let overflow = SuggestionBar.typingFrames(barWidth: 393, chip: 48, quoted: 40, top: 100, second: 40, divider: 1, hasSecond: true)
+        XCTAssertGreaterThan(100, SuggestionBar.contentWidth(third))
+        XCTAssertEqual(overflow.map(\.slot), [.count, .quotedInput, .topCandidate])
+        XCTAssertEqual(
+            SuggestionBar.slots(typed: true, suggestionCount: 3, paste: false, hint: false, clipboard: false,
+                                barWidth: 393, chip: 48, quoted: 40, top: 100, second: 40, divider: 1),
+            [.count, .quotedInput, .topCandidate])
 
         let narrow = SuggestionBar.typingFrames(barWidth: 375, chip: 40, quoted: 80, top: 100, second: 60, divider: 1, hasSecond: true)
         XCTAssertEqual(narrow.map(\.slot), [.count, .quotedInput, .topCandidate])
         XCTAssertGreaterThanOrEqual(narrow[2].width, 100)
-        XCTAssertEqual(
-            SuggestionBar.slots(typed: true, suggestionCount: 3, paste: false, hint: false, clipboard: false,
-                                barWidth: 375, chip: 40, quoted: 80, top: 100, second: 60, divider: 1),
-            [.count, .quotedInput, .topCandidate])
 
         let capped = SuggestionBar.typingFrames(barWidth: 393, chip: 48, quoted: 40, top: 400, second: 40, divider: 1, hasSecond: true)
         XCTAssertEqual(capped.map(\.slot), [.count, .quotedInput, .topCandidate])
-        let leftover = 393 - SuggestionBar.chipMinWidth - 1
+        let leftover = 393 - SuggestionBar.chipMinWidth - 2
         XCTAssertEqual(capped[2].width, leftover * SuggestionBar.topShare, accuracy: 0.01)
 
-        XCTAssertFalse(SuggestionBar.showsDivider(between: .khmerToggle, and: .hint))
-        XCTAssertFalse(SuggestionBar.showsDivider(between: .quotedInput, and: .topCandidate))
+        XCTAssertEqual(
+            SuggestionBar.slots(typed: true, suggestionCount: 9, paste: false, hint: false, clipboard: false,
+                                barWidth: 393, top: 400, listOpen: true),
+            [.count, .quotedInput])
+        let opened = SuggestionBar.openFrames(barWidth: 393, chip: 40, divider: 1)
+        XCTAssertEqual(opened.map(\.slot), [.count, .quotedInput])
+        XCTAssertEqual(opened[0].width, SuggestionBar.chipMinWidth, accuracy: 0.01)
+        XCTAssertEqual(opened[1].width, 393 - SuggestionBar.chipMinWidth - 1, accuracy: 0.01)
+
+        XCTAssertTrue(SuggestionBar.showsDivider(between: .khmerToggle, and: .hint))
+        XCTAssertTrue(SuggestionBar.showsDivider(between: .quotedInput, and: .topCandidate))
         XCTAssertTrue(SuggestionBar.showsDivider(between: .count, and: .quotedInput))
         XCTAssertEqual(SuggestionBar.dividerLength, 24)
+        XCTAssertEqual(SuggestionBar.cellPadding, 12, accuracy: 0.01)
+        XCTAssertGreaterThanOrEqual(SuggestionBar.chipMinWidth, 48)
+        XCTAssertGreaterThanOrEqual(SuggestionBar.chipMinHeight, 44)
     }
 
     func testSuggestionListScrollsOverThePhoneKeysAndNumbersRowsFromOne() {
         let height = KeyMetrics.phone.height(extraRow: false)
         let viewport = SuggestionList.viewport(metrics: .phone, keyboardHeight: height)
-        XCTAssertEqual(viewport, CGFloat(SuggestionList.visibleRows) * SuggestionList.rowHeight, accuracy: 0.01)
+        XCTAssertEqual(viewport, SuggestionList.cardHeight, accuracy: 0.01)
         XCTAssertLessThan(viewport, height - KeyMetrics.phone.strip)
         var list = SuggestionList(count: 9, offset: 0, viewport: viewport)
         XCTAssertEqual(list.row(at: 0), 0)
