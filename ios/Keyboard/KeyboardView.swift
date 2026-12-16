@@ -41,6 +41,7 @@ struct KeyboardView: View {
                             .frame(width: key.rect.width, height: key.rect.height)
                             .offset(x: key.rect.minX, y: key.rect.minY)
                     }
+                    if model.showAll && !model.typed.isEmpty && !model.suggestions.isEmpty { suggestionList }
                     ForEach(keys.filter { isPreviewed($0) }, id: \.action) { key in preview(key, width: width) }
                     if let p = model.panel { longPressPanel(p) }
                 }
@@ -119,6 +120,7 @@ struct KeyboardView: View {
                     }
                 }
             }
+            if pasteLabel == nil && !model.typed.isEmpty && !model.suggestions.isEmpty { suggestionCountButton }
             if showClipboardButton {
                 Image(systemName: model.showClipboard ? "clipboard.fill" : "clipboard")
                     .font(.system(size: 18))
@@ -133,6 +135,77 @@ struct KeyboardView: View {
         .padding(.trailing, showClipboardButton ? 2 : 0)
         // The stock bar fills the strip above the keys. Keys stay where they already line up.
         .frame(height: model.metrics.barHeight + model.metrics.barGap)
+    }
+
+    /// Count of every candidate, beside the bar. A tap opens the numbered list. A second tap closes it.
+    private var suggestionCountButton: some View {
+        HStack(spacing: 3) {
+            Text("\(model.suggestions.count)")
+                .font(.system(size: 16, weight: .semibold).monospacedDigit())
+            Image(systemName: model.showAll ? "chevron.up" : "chevron.down")
+                .font(.system(size: 12, weight: .bold))
+        }
+        .foregroundColor(palette.label)
+        .frame(width: 54, height: 36)
+        .background(
+            RoundedRectangle(cornerRadius: model.metrics.radius, style: .continuous)
+                .fill(palette.letter)
+        )
+        .contentShape(Rectangle())
+        .padding(.trailing, 4)
+        .onTouchUp {
+            model.showAll.toggle()
+            model.listOffset = 0
+        }
+        .accessibilityLabel("\(model.suggestions.count) suggestions")
+    }
+
+    /// Every candidate, numbered from 1, scrolling over the keys. The touch layer takes the drags and taps.
+    /// The fill is the key color, so the sheet follows the same light and dark keyboard.
+    private var suggestionList: some View {
+        let viewport = SuggestionList.viewport(metrics: model.metrics, keyboardHeight: model.height)
+        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+        return ZStack(alignment: .top) {
+            shape
+                .fill(palette.letter)
+                .overlay(shape.strokeBorder(palette.divider, lineWidth: KeyStyle.hairline))
+                .shadow(color: Color.black.opacity(0.18), radius: 8, x: 0, y: 2)
+            VStack(spacing: 0) {
+                ForEach(Array(model.suggestions.enumerated()), id: \.offset) { i, word in
+                    suggestionRow(word, number: i + 1, primary: i == 0)
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .offset(y: -model.listOffset)
+            .frame(height: viewport, alignment: .top)
+            .clipShape(shape)
+        }
+        .frame(height: viewport)
+        .padding(.horizontal, model.metrics.side)
+        .offset(y: model.metrics.strip)
+    }
+
+    private func suggestionRow(_ word: String, number: Int, primary: Bool) -> some View {
+        HStack(spacing: 10) {
+            Text("\(number)")
+                .font(.system(size: 15, weight: .semibold).monospacedDigit())
+                .foregroundColor(palette.secondary)
+                .frame(width: 22, alignment: .trailing)
+            Text(word)
+                .font(.system(size: 20, weight: primary ? .semibold : .regular))
+                .foregroundColor(palette.label)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 14)
+        .frame(maxWidth: .infinity, minHeight: SuggestionList.rowHeight, maxHeight: SuggestionList.rowHeight, alignment: .leading)
+        .overlay(alignment: .bottom) {
+            Rectangle().fill(palette.divider).frame(height: KeyStyle.hairline)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(number), \(word)")
+        .accessibilityAddTraits(.isButton)
     }
 
     private var showClipboardButton: Bool {

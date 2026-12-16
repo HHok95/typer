@@ -39,13 +39,72 @@ final class KeyboardShotTests: XCTestCase {
         }
     }
 
+    /// The count button sits in the bar, and the open list covers the keys, in both appearances.
+    /// The keys stay laid out underneath, so a hold can still trackpad or long-press.
+    func testSuggestionCountAndOpenList() {
+        let sample = loadSuggestions("knhom tov", limit: 9)
+        let words = sample.words
+        XCTAssertGreaterThan(words.count, 2)
+        let model = KeyboardModel()
+        model.metrics = .phone
+        model.typed = "knhom tov"
+        model.suggestions = words
+        model.showAll = true
+        let keys = model.keys(width: 390)
+        XCTAssertTrue(keys.contains { $0.action == .space })
+        XCTAssertTrue(keys.contains { $0.action == .backspace })
+
+        let cases: [(UIUserInterfaceStyle, String)] = [
+            (.light, "khmerswift-light"),
+            (.dark, "khmerswift-dark"),
+        ]
+        for (style, name) in cases {
+            let closed = render(style: style, typed: "knhom tov", suggestions: words, showAll: false).image
+            let open = render(style: style, typed: "knhom tov", suggestions: words, showAll: true).image
+            let suffix = sample.live ? "" : "-sample"
+            attach(closed, name + "-suggestions" + suffix)
+            attach(open, name + "-suggestion-list" + suffix)
+            assertCountButton(closed, style: style)
+            assertCountButton(open, style: style)
+            assertListCoversKeys(open, differsFrom: closed)
+        }
+    }
+
+    /// The count button is a key-colored cap at the trailing end of the bar.
+    /// The sample sits above the caption, where the bar itself is the tray color.
+    private func assertCountButton(_ image: UIImage, style: UIUserInterfaceStyle) {
+        let xs: [CGFloat] = [320, 336, 348, 359, 370, 380]
+        let hit = xs.contains { x in
+            let rgb = pixel(image, CGPoint(x: x, y: 12))
+            if style == .dark { return abs(rgb.0 - 61) < 14 && abs(rgb.1 - 61) < 14 && abs(rgb.2 - 61) < 14 }
+            return rgb.0 > 250 && rgb.1 > 250 && rgb.2 > 250
+        }
+        XCTAssertTrue(hit, "count button fill was not found along the bar")
+    }
+
+    /// The open list paints over the letter keys, so some point in the first rows changes.
+    private func assertListCoversKeys(_ open: UIImage, differsFrom closed: UIImage) {
+        let probes = [
+            CGPoint(x: 70, y: 75), CGPoint(x: 150, y: 75), CGPoint(x: 220, y: 80),
+            CGPoint(x: 70, y: 123), CGPoint(x: 160, y: 123), CGPoint(x: 90, y: 170),
+        ]
+        let changed = probes.contains { point in
+            let p = pixel(open, point)
+            let q = pixel(closed, point)
+            return abs(p.0 - q.0) > 8 || abs(p.1 - q.1) > 8 || abs(p.2 - q.2) > 8
+        }
+        XCTAssertTrue(changed, "the open list did not change the key area")
+    }
+
     /// Asks the engine when the test bundle has the data. Otherwise the bar shows marked sample words.
-    private func loadSuggestions(_ input: String) -> (words: [String], live: Bool) {
-        let sample = (words: ["កដា", "ក្តា"], live: false)
+    private func loadSuggestions(_ input: String, limit: Int = 2) -> (words: [String], live: Bool) {
+        let sample = limit > 2
+            ? (words: ["ខ្ញុំទៅ", "ខ្ញុំទៅង", "ខ្ញុំទៅរ", "ខ្ញុំទៅស", "ខ្ញុំទៅល", "ខ្ញុំទៅវ", "ខ្ញុំទៅព", "ខ្ញុំទៅម", "ខ្ញុំទៅយ"], live: false)
+            : (words: ["កដា", "ក្តា"], live: false)
         guard let dir = dataDir() else { return sample }
         let engine = Engine(dataDir: dir, userDir: nil)
         guard engine.loaded else { return sample }
-        let words = Array(engine.suggest(input, 2).prefix(2))
+        let words = Array(engine.suggest(input, limit).prefix(limit))
         return words.isEmpty ? sample : (words, true)
     }
 
@@ -130,11 +189,12 @@ final class KeyboardShotTests: XCTestCase {
         add(att)
     }
 
-    private func render(style: UIUserInterfaceStyle, typed: String, suggestions: [String], followTrait: Bool = false) -> (image: UIImage, window: UIWindow, host: UIHostingController<KeyboardView>) {
+    private func render(style: UIUserInterfaceStyle, typed: String, suggestions: [String], followTrait: Bool = false, showAll: Bool = false) -> (image: UIImage, window: UIWindow, host: UIHostingController<KeyboardView>) {
         let model = KeyboardModel()
         model.metrics = .phone
         model.typed = typed
         model.suggestions = suggestions
+        model.showAll = showAll
         model.needsGlobe = false
         model.mode = "ខ"
         model.layout = .sing

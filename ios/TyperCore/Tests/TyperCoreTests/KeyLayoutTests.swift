@@ -385,4 +385,26 @@ extension KeyLayoutTests {
         XCTAssertEqual(lineOffset(before: "abcdefg\nx", after: "", lines: -1, wrap: 4), -4)    // col 1 -> last row of the line above (4+1)
         XCTAssertEqual(lineOffset(before: "ខ្ញុំទៅ", after: "", lines: -1, wrap: 1), -"ទៅ".utf16.count)  // a coeng stack is one cluster
     }
+
+    func testSuggestionListScrollsOverThePhoneKeysAndNumbersRowsFromOne() {
+        let height = KeyMetrics.phone.height(extraRow: false)
+        let viewport = SuggestionList.viewport(metrics: .phone, keyboardHeight: height)
+        XCTAssertEqual(viewport, height - KeyMetrics.phone.strip, accuracy: 0.01)
+        var list = SuggestionList(count: 9, offset: 0, viewport: viewport)
+        XCTAssertEqual(list.row(at: 0), 0)
+        XCTAssertEqual(list.row(at: SuggestionList.rowHeight - 0.1), 0)
+        XCTAssertEqual(list.row(at: SuggestionList.rowHeight), 1)
+        XCTAssertNil(list.row(at: -1))
+        XCTAssertNil(list.row(at: viewport))
+        XCTAssertGreaterThan(list.maxOffset, 0)  // nine rows do not fit, so the list scrolls
+        list = list.scrolled(by: -40)
+        XCTAssertEqual(list.offset, 40, accuracy: 0.01)
+        XCTAssertEqual(list.row(at: 10), 1)  // 50 pt into the content is the second row, numbered 2
+        list = list.scrolled(by: -10_000)
+        XCTAssertEqual(list.offset, list.maxOffset, accuracy: 0.01)
+        list = list.scrolled(by: 10_000)
+        XCTAssertEqual(list.offset, 0, accuracy: 0.01)
+        XCTAssertNil(SuggestionList(count: 0, offset: 0, viewport: viewport).row(at: 20))
+        XCTAssertEqual(SuggestionList.dragStart, 12)
+    }
 }

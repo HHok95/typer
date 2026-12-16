@@ -20,6 +20,10 @@ final class KeyboardModel: ObservableObject {
     @Published var typed = ""
     @Published var trackpad = false  // holding space: the keys go blank and the finger moves the caret
     @Published var suggestions: [String] = []
+    /// The numbered candidate list is open over the keys. The keys stay in `keys` so a hold can still trackpad or long-press.
+    @Published var showAll = false
+    /// Scroll offset of the open candidate list, in points.
+    @Published var listOffset: CGFloat = 0
     /// English mode: the word before the caret, then up to two iOS completions or fixes for it; empty hides them.
     @Published var englishWords: [String] = []
     /// The Clipboard panel is open in place of the keys; `clips` is what it shows, fixed while open.
@@ -138,7 +142,10 @@ final class KeyboardViewController: UIInputViewController {
         let suggester: Suggester = engine.loaded ? engine : NoSuggestions()
         let c = Composer(engine: suggester, proxy: ProxyAdapter { [unowned self] in textDocumentProxy }, scheduler: Self.engineQueue,
                          layout: UserDefaults.standard.string(forKey: "layout").flatMap(Composer.Layout.init) ?? .sing)
-        c.onSuggestions = { [unowned self] in model.suggestions = composer.suggestions }  // results arrive after the key
+        c.onSuggestions = { [unowned self] in  // results arrive after the key
+            model.suggestions = composer.suggestions
+            if composer.suggestions.isEmpty { closeSuggestionList() } else { clampSuggestionList() }
+        }
         return c
     }()
 
@@ -163,8 +170,14 @@ final class KeyboardViewController: UIInputViewController {
         let hosting = UIHostingController(
             rootView: KeyboardView(
                 model: model,
-                onCandidate: { [unowned self] in handle(composer.candidateTapped($0)) },
-                onLatin: { [unowned self] in handle(composer.rawLatin()) },
+                onCandidate: { [unowned self] in
+                    closeSuggestionList()
+                    handle(composer.candidateTapped($0))
+                },
+                onLatin: { [unowned self] in
+                    closeSuggestionList()
+                    handle(composer.rawLatin())
+                },
                 onEnglishWord: { [unowned self] in englishWordTapped($0) },
                 onEnglish: { [unowned self] in englishTapped() },
                 onKhmerScript: { [unowned self] in khmerScriptTapped() },
@@ -208,6 +221,24 @@ final class KeyboardViewController: UIInputViewController {
         layer.moveCursor = { [unowned self] in moveCaret(clusters: $0, lines: $1) }
         layer.panelChanged = { [unowned self] in model.panel = $0; model.panelSelected = $1 }
         layer.wordDelete = { [unowned self] in deleteWord() }
+        layer.suggestionFrame = { [unowned self] in
+            guard model.showAll, !model.typed.isEmpty, !model.suggestions.isEmpty else { return nil }
+            return SuggestionList.frame(metrics: model.metrics, keyboardHeight: model.height, width: self.view.bounds.width)
+        }
+        layer.suggestionList = { [unowned self] in
+            SuggestionList(count: model.suggestions.count, offset: model.listOffset,
+                           viewport: SuggestionList.viewport(metrics: model.metrics, keyboardHeight: model.height))
+        }
+        layer.scrollSuggestions = { [unowned self] dy in
+            let next = SuggestionList(count: model.suggestions.count, offset: model.listOffset,
+                                      viewport: SuggestionList.viewport(metrics: model.metrics, keyboardHeight: model.height))
+                .scrolled(by: dy)
+            if model.listOffset != next.offset { model.listOffset = next.offset }
+        }
+        layer.pickSuggestion = { [unowned self] index in
+            closeSuggestionList()
+            handle(composer.candidateTapped(index))
+        }
         layer.globeHold = { [unowned self] view, event in
             guard let event else { return }
             handleInputModeList(from: view, with: event)
@@ -314,6 +345,7 @@ final class KeyboardViewController: UIInputViewController {
         super.viewWillDisappear(animated)
         _ = composer.fieldEnded()
         model.showClipboard = false
+        closeSuggestionList()
         hintCounted = false
         freshTimer?.cancel()
         refresh()  // also restores the height
@@ -591,6 +623,7 @@ final class KeyboardViewController: UIInputViewController {
         model.englishWords = english && wordsAllowed ? Self.englishWords(before: before, lexicon: lexicon.map(\.documentText)) : []
         model.typed = composer.typed
         model.suggestions = composer.suggestions
+        if composer.typed.isEmpty || composer.suggestions.isEmpty { closeSuggestionList() } else { clampSuggestionList() }
         if !model.clipboardAllowed || !composer.typed.isEmpty || !model.englishWords.isEmpty { model.showClipboard = false }
         model.mode = composer.mode
         model.layout = composer.layout
@@ -605,6 +638,18 @@ final class KeyboardViewController: UIInputViewController {
         }
         refreshHint()
         heightConstraint.constant = model.height
+    }
+
+    private func closeSuggestionList() {
+        guard model.showAll || model.listOffset != 0 else { return }
+        model.showAll = false
+        model.listOffset = 0
+    }
+
+    private func clampSuggestionList() {
+        let next = SuggestionList(count: model.suggestions.count, offset: model.listOffset,
+                                  viewport: SuggestionList.viewport(metrics: model.metrics, keyboardHeight: model.height)).clamped()
+        if model.listOffset != next.offset { model.listOffset = next.offset }
     }
 
     /// The hint is plain text in the bar, only while nothing is typed and it has not been retired.
