@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 @main
 struct KhmerSwiftApp: App {
@@ -223,8 +224,209 @@ private struct Copy {
         done: "Done")
 }
 
+/// Writes key output into a text field in this app. Used when the keyboard is shown on the page
+/// instead of as the system input view.
+final class FieldProxy: TextProxy {
+    weak var field: UITextField?
+
+    var documentContextBeforeInput: String? {
+        guard let field else { return nil }
+        let end = field.markedTextRange?.start ?? field.selectedTextRange?.start ?? field.endOfDocument
+        guard let range = field.textRange(from: field.beginningOfDocument, to: end) else { return "" }
+        return field.text(in: range)
+    }
+
+    func setMarkedText(_ text: String, selectedRange: NSRange) {
+        field?.setMarkedText(text, selectedRange: selectedRange)
+    }
+
+    func unmarkText() { field?.unmarkText() }
+    func insertText(_ text: String) { field?.insertText(text) }
+    func deleteBackward() { field?.deleteBackward() }
+}
+
+/// Keeps one keyboard controller for the test launch. The proxy is attached before the view loads.
+private final class KeyboardHost {
+    let proxy = FieldProxy()
+    let keyboard = KeyboardViewController()
+    init() { keyboard.hostedProxy = proxy }
+}
+
+/// A zero-size input view is ignored, and the system keyboard appears. That keyboard's shift key
+/// has the same label as ours, so the test types on it and the Khmer bar never updates.
+/// A non-zero stand-in replaces the system keyboard. The page draws our keyboard itself.
+private final class EmbeddedTryField: UITextField {
+    private let blankInput: UIView = {
+        let view = UIView(frame: CGRect(x: 0, y: 0, width: 2, height: 2))
+        view.backgroundColor = .clear
+        view.isAccessibilityElement = false
+        return view
+    }()
+    private let blankAccessory: UIView = {
+        let view = UIView(frame: CGRect(x: 0, y: 0, width: 2, height: 2))
+        view.backgroundColor = .clear
+        view.isAccessibilityElement = false
+        return view
+    }()
+    override var inputView: UIView? {
+        get { blankInput }
+        set {}
+    }
+    override var inputAccessoryView: UIView? {
+        get { blankAccessory }
+        set {}
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        guard window != nil else { return }
+        DispatchQueue.main.async { [weak self] in
+            self?.reloadInputViews()
+            self?.becomeFirstResponder()
+        }
+    }
+}
+
+/// A try field whose keyboard is drawn on the page. The system keyboard stays hidden.
+private struct EmbeddedKeyboardField: UIViewRepresentable {
+    @Binding var text: String
+    let proxy: FieldProxy
+
+    func makeUIView(context: Context) -> EmbeddedTryField {
+        let field = EmbeddedTryField()
+        field.font = .systemFont(ofSize: 20)
+        field.textColor = .label
+        field.tintColor = .label
+        field.accessibilityIdentifier = "try-field"
+        field.autocorrectionType = .no
+        field.spellCheckingType = .no
+        field.smartQuotesType = .no
+        field.smartDashesType = .no
+        proxy.field = field
+        field.addTarget(context.coordinator, action: #selector(Coordinator.changed(_:)), for: .editingChanged)
+        return field
+    }
+
+    func updateUIView(_ field: EmbeddedTryField, context: Context) {
+        proxy.field = field
+        // Leave the field alone while it is being typed into. A SwiftUI refresh would otherwise
+        // put the stale binding back and wipe the word the keyboard just inserted.
+        guard !field.isFirstResponder, field.text != text else { return }
+        field.text = text
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(text: $text) }
+
+    final class Coordinator: NSObject {
+        @Binding var text: String
+        init(text: Binding<String>) { _text = text }
+        @objc func changed(_ field: UITextField) { text = field.text ?? "" }
+    }
+}
+
+/// One key or bar control. It is a real accessibility element, which is what XCUITest can see.
+/// A tap here does not reach the touch layer underneath, so the control performs that key itself.
+private final class PageAccessControl: UIView {
+    var onTap: () -> Void = {}
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isAccessibilityElement = true
+        accessibilityTraits = .button
+        // A fully clear view is see-through to hits since iOS 26, so the tap never arrived.
+        backgroundColor = UIColor(white: 0.5, alpha: 0.015)
+        let tap = UITapGestureRecognizer(target: self, action: #selector(tapped))
+        addGestureRecognizer(tap)
+    }
+    required init?(coder: NSCoder) { fatalError() }
+    @objc private func tapped() { onTap() }
+}
+
+/// Hosts the keyboard controller's view. The controller stays a child so it still gets appearance callbacks.
+private final class KeyboardHostView: UIView {
+    let controller: KeyboardViewController
+    private var attached = false
+    private var access: [String: PageAccessControl] = [:]
+    private var syncing = false
+
+    init(_ controller: KeyboardViewController) {
+        self.controller = controller
+        super.init(frame: .zero)
+        isAccessibilityElement = false
+        controller.view.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(controller.view)
+        NSLayoutConstraint.activate([
+            controller.view.leadingAnchor.constraint(equalTo: leadingAnchor),
+            controller.view.trailingAnchor.constraint(equalTo: trailingAnchor),
+            controller.view.topAnchor.constraint(equalTo: topAnchor),
+            controller.view.bottomAnchor.constraint(equalTo: bottomAnchor),
+        ])
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        guard !syncing else { return }
+        syncing = true
+        controller.view.layoutIfNeeded()
+        let items = controller.pageAccessItems()
+        var live = Set<String>()
+        for item in items {
+            live.insert(item.identifier)
+            let control = access[item.identifier] ?? {
+                let created = PageAccessControl()
+                addSubview(created)
+                access[item.identifier] = created
+                return created
+            }()
+            control.accessibilityIdentifier = item.identifier
+            control.accessibilityLabel = item.label
+            control.frame = controller.view.convert(item.frame, to: self)
+            let identifier = item.identifier
+            control.onTap = { [weak self] in self?.controller.pageAccessTapped(identifier) }
+            control.isHidden = false
+        }
+        for (identifier, control) in access where !live.contains(identifier) {
+            control.removeFromSuperview()
+            access[identifier] = nil
+        }
+        for item in items {
+            if let control = access[item.identifier] { bringSubviewToFront(control) }
+        }
+        syncing = false
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        guard window != nil, !attached, let parent = enclosingController else { return }
+        attached = true
+        parent.addChild(controller)
+        controller.beginAppearanceTransition(true, animated: false)
+        controller.endAppearanceTransition()
+        controller.didMove(toParent: parent)
+    }
+
+    private var enclosingController: UIViewController? {
+        var responder: UIResponder? = self
+        while let next = responder?.next {
+            if let controller = next as? UIViewController { return controller }
+            responder = next
+        }
+        return nil
+    }
+}
+
+private struct HostedKeyboard: UIViewRepresentable {
+    let controller: KeyboardViewController
+    func makeUIView(context: Context) -> KeyboardHostView { KeyboardHostView(controller) }
+    func updateUIView(_ view: KeyboardHostView, context: Context) {}
+}
+
 struct SetupView: View {
     @State private var text = ""
+    /// UI tests pass this so the keyboard is drawn under the try field, in this process.
+    private var embedKeyboard: Bool { ProcessInfo.processInfo.arguments.contains("-embed-keyboard") }
+    @State private var host: KeyboardHost? = ProcessInfo.processInfo.arguments.contains("-embed-keyboard") ? KeyboardHost() : nil
     @FocusState private var typing: Bool
     @AppStorage("khmer", store: UserDefaults(suiteName: "group.com.hok.khmerswift")) private var khmer = true  // shared: the keyboard's tips follow it
     /// Shared with the Keyboard (settings only, same key as TyperCore's ClipSettings); on unless turned off.
@@ -440,18 +642,29 @@ struct SetupView: View {
                             .allowsHitTesting(false)
                             .accessibilityHidden(true)
                     }
-                    TextField("", text: $text, axis: .vertical)
-                        .font(.system(size: 20))
-                        .foregroundColor(Home.ink)
-                        .lineLimit(2...5)
-                        .accessibilityIdentifier("try-field")
-                        .focused($typing)
-                        .tint(Home.ink)
-                        .accessibilityLabel(copy.tryHere)
+                    if embedKeyboard, let host {
+                        EmbeddedKeyboardField(text: $text, proxy: host.proxy)
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .accessibilityLabel(copy.tryHere)
+                    } else {
+                        TextField("", text: $text, axis: .vertical)
+                            .font(.system(size: 20))
+                            .foregroundColor(Home.ink)
+                            .lineLimit(2...5)
+                            .accessibilityIdentifier("try-field")
+                            .focused($typing)
+                            .tint(Home.ink)
+                            .accessibilityLabel(copy.tryHere)
+                    }
                 }
                 .padding(16)
                 .frame(maxWidth: .infinity, minHeight: 56, alignment: .topLeading)
                 .homeCard()
+                if embedKeyboard, let host {
+                    HostedKeyboard(controller: host.keyboard)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 300)
+                }
                 Text(copy.tryHint)
                     .font(.system(size: 13))
                     .foregroundColor(Home.secondary)

@@ -92,6 +92,7 @@ struct KeyboardView: View {
     private var suggestionBar: some View {
         HStack(spacing: 0) {
             modeButton("EN", selected: model.layout == .sing && model.mode == "EN", enabled: model.canToggle, onEnglish)
+                .accessibilityIdentifier("keyboard-english")
                 .accessibilityLabel("English")
             modeButton("ក", selected: model.layout == .khmer, enabled: model.canSwitch, onKhmerScript)
                 .accessibilityLabel("Khmer letters")
@@ -116,6 +117,7 @@ struct KeyboardView: View {
                             .minimumScaleFactor(0.6)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                             .contentShape(Rectangle())
+                            .accessibilityIdentifier("suggestion-slot-\(i)")
                             .onTouchUp { if slot.enabled { slot.tap() } }
                     }
                 }
@@ -157,6 +159,7 @@ struct KeyboardView: View {
             model.showAll.toggle()
             model.listOffset = 0
         }
+        .accessibilityIdentifier("suggestion-count")
         .accessibilityLabel("\(model.suggestions.count) suggestions")
     }
 
@@ -204,6 +207,7 @@ struct KeyboardView: View {
             Rectangle().fill(palette.divider).frame(height: KeyStyle.hairline)
         }
         .accessibilityElement(children: .ignore)
+        .accessibilityIdentifier("suggestion-row-\(number)")
         .accessibilityLabel("\(number), \(word)")
         .accessibilityAddTraits(.isButton)
     }

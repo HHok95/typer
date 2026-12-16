@@ -55,12 +55,13 @@ jobs:
       - run: sh ios/build.sh
       - run: brew install xcodegen
       - run: cd ios && xcodegen generate
+      - run: python3 ios/stamp-test-plan.py
       - name: Render keyboards
         run: |
           set -euo pipefail
           defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool NO
           xcrun simctl shutdown all || true
-          DEST=$(python3 - <<'PY'
+          line=$(python3 - <<'PY'
           import re, subprocess, sys
           out = subprocess.check_output(
               ["xcodebuild", "-project", "ios/KhmerSwift.xcodeproj", "-scheme", "KhmerSwift", "-showdestinations"],
@@ -71,54 +72,65 @@ jobs:
           if not pick:
               sys.stderr.write(out)
               sys.exit("no iPhone simulator")
-          print(pick[0][0])
+          print(pick[0][0] + "\t" + pick[0][1])
           PY
           )
-          echo "simulator $DEST"
+          DEST="${line%%$'\t'*}"
+          NAME="${line#*$'\t'}"
+          echo "simulator ${NAME} (${DEST})"
           mkdir -p build/keyboard-shots
           xcrun simctl boot "$DEST" || true
           xcrun simctl bootstatus "$DEST" -b
           run_one() {
-            local name="$1"
-            shift
-            xcrun simctl ui "$DEST" appearance "$name" || true
+            local appearance="$1"
+            local result="$2"
+            shift 2
+            xcrun simctl ui "$DEST" appearance "$appearance" || true
             # xcodebuild can boot the simulator again. Keep the appearance applied while the test runs.
-            ( while true; do xcrun simctl ui "$DEST" appearance "$name" >/dev/null 2>&1 || true; sleep 2; done ) &
+            ( while true; do xcrun simctl ui "$DEST" appearance "$appearance" >/dev/null 2>&1 || true; sleep 2; done ) &
             local hold=$!
             disown "$hold" || true
-            rm -rf "build/shots-${name}.xcresult"
+            rm -rf "build/${result}.xcresult"
             set +e
             xcodebuild test \
               -project ios/KhmerSwift.xcodeproj \
               -scheme KhmerSwift \
               -destination "id=$DEST" \
-              -resultBundlePath "build/shots-${name}.xcresult" \
+              -resultBundlePath "build/${result}.xcresult" \
               CODE_SIGNING_ALLOWED=NO \
               "$@"
             local code=$?
             set -e
             kill "$hold" 2>/dev/null || true
             wait "$hold" 2>/dev/null || true
-            if ! xcrun xcresulttool export attachments --path "build/shots-${name}.xcresult" --output-path build/keyboard-shots; then
+            if ! xcrun xcresulttool export attachments --path "build/${result}.xcresult" --output-path build/keyboard-shots; then
               echo "xcresulttool export attachments failed; copying PNG payloads"
-              find "build/shots-${name}.xcresult" -type f -print0 | while IFS= read -r -d '' f; do
+              find "build/${result}.xcresult" -type f -print0 | while IFS= read -r -d '' f; do
                 if file -b "$f" | grep -q 'PNG image'; then
                   cp "$f" "build/keyboard-shots/$(basename "$f").png"
                 fi
               done
             fi
-            echo "$code" > "build/shots-${name}.code"
+            echo "$code" > "build/${result}.code"
           }
-          run_one light \
+          run_one light shots-light \
+            -only-test-configuration Light \
             -only-testing:KhmerSwiftShots \
             -only-testing:KhmerSwiftSystemShots/SystemKeyboardShotTests/testSystemKeyboardLight
-          run_one dark \
+          run_one dark shots-dark \
+            -only-test-configuration Dark \
             -only-testing:KhmerSwiftSystemShots/SystemKeyboardShotTests/testSystemKeyboardDark
+          # One pass of the keyboard flow, in the light configuration. Xcode Cloud runs both configurations.
+          run_one light ui-flow \
+            -only-test-configuration Light \
+            -only-testing:KhmerSwiftUITests/KeyboardFlowTests/testTypesAPhrasePicksTheSecondSuggestionAndDeletes
           light_code=$(cat build/shots-light.code)
           dark_code=$(cat build/shots-dark.code)
+          ui_code=$(cat build/ui-flow.code)
           find build/keyboard-shots -type f -print
           if [ "$light_code" -ne 0 ]; then exit "$light_code"; fi
-          exit "$dark_code"
+          if [ "$dark_code" -ne 0 ]; then exit "$dark_code"; fi
+          exit "$ui_code"
       - if: always()
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
@@ -128,4 +140,5 @@ jobs:
             build/keyboard-shots
             build/shots-light.xcresult
             build/shots-dark.xcresult
+            build/ui-flow.xcresult
           if-no-files-found: warn
