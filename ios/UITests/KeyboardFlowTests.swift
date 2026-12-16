@@ -9,6 +9,11 @@ import XCTest
 final class KeyboardFlowTests: XCTestCase {
     private var appearance = "light"
 
+    override func setUp() {
+        super.setUp()
+        continueAfterFailure = false
+    }
+
     func testTypesAPhrasePicksTheSecondSuggestionAndDeletes() {
         appearance = ProcessInfo.processInfo.environment["APPEARANCE"] == "dark" ? "dark" : "light"
         XCUIDevice.shared.appearance = appearance == "dark" ? .dark : .light
@@ -105,7 +110,9 @@ final class KeyboardFlowTests: XCTestCase {
     private func keyboardKey(_ app: XCUIApplication, labels: [String]) -> XCUIElement {
         let pred = NSPredicate(format: "label IN %@", labels as NSArray)
         let match = app.descendants(matching: .any).matching(pred).firstMatch
-        XCTAssertTrue(match.waitForExistence(timeout: 8), "no key for \(labels.joined(separator: ", "))")
+        if match.waitForExistence(timeout: 8) { return match }
+        let seen = app.descendants(matching: .any).allElementsBoundByIndex.prefix(40).map(\.label).filter { !$0.isEmpty }
+        XCTFail("no key for \(labels.joined(separator: ", ")). visible: \(seen.joined(separator: " | "))")
         return match
     }
 

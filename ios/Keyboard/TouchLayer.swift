@@ -21,6 +21,10 @@ final class TouchLayer: UIView {
     /// The open candidate list, in this view's coordinates. Nil keeps every touch on the keys.
     var suggestionFrame: () -> CGRect? = { nil }
     var suggestionList: () -> SuggestionList = { SuggestionList(count: 0, offset: 0, viewport: 0) }
+    /// The words in the open list, in row order. UI tests read them from the row labels.
+    var suggestionWords: () -> [String] = { [] }
+    /// Space-bar name. Khmer tips use ដកឃ្លា.
+    var spaceLabel: () -> String = { "space" }
     /// Finger travel while the list is open. Down is positive.
     var scrollSuggestions: (CGFloat) -> Void = { _ in }
     var pickSuggestion: (Int) -> Void = { _ in }
@@ -34,6 +38,10 @@ final class TouchLayer: UIView {
     /// A touch that landed on the open candidate list. It never starts a key hold.
     private var listDrag: (id: ObjectIdentifier, touch: SuggestionTouch)?
 
+    /// Sits on the key band only, so it does not cover the suggestion bar. The drawn keys do not accept hits,
+    /// and iOS then leaves them out of the accessibility tree. These elements are what UI tests tap.
+    private let access = KeyBandAccess()
+
     override init(frame: CGRect) {
         super.init(frame: frame)
         isMultipleTouchEnabled = true
@@ -41,6 +49,8 @@ final class TouchLayer: UIView {
         // Not .clear: since iOS 26 the host app decides where keyboard touches go from our layer tree, and a fully
         // clear view counts as see-through, so no touch reached the keyboard at all. An invisible tint makes it solid.
         backgroundColor = UIColor(white: 0.5, alpha: 0.015)
+        access.refresh = { [weak self] in self?.accessElements() ?? [] }
+        addSubview(access)
     }
     required init?(coder: NSCoder) { fatalError() }
     deinit { repeater?.cancel(); hold?.timer.cancel() }
@@ -51,12 +61,89 @@ final class TouchLayer: UIView {
         return point.y >= top - 3 && point.y <= bottom + 4  // not below the strip while the Clipboard panel is open
     }
 
-    /// This view sits over the keys and takes their touches. Accessibility and UI tests still see the SwiftUI
-    /// keys and the suggestion list underneath. Touch delivery stays on `point(inside:)`.
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        access.frame = accessBand()
+    }
+
+    /// This view sits over the keys and takes their touches. A hit in the suggestion bar falls through.
     /// iOS 18 and later call this method. The one-argument form is gone from the iOS 27 SDK.
-    /// Nil tells the search to keep looking, so the keys and the suggestion list stay visible.
+    /// Nil tells the search to keep looking, so the bar stays visible. The keys are on `access`.
     @available(iOS 18.0, *)
     override func accessibilityHitTest(_ point: CGPoint, event: UIEvent?) -> Any? { nil }
+
+    /// The key band, or the open candidate list, both of which start under the suggestion bar.
+    private func accessBand() -> CGRect {
+        if let list = suggestionFrame(), list.height > 1 { return list }
+        let rects = keys(bounds.width).map(\.rect).filter { $0.width > 1 && $0.height > 1 }
+        guard let top = rects.map(\.minY).min(), let bottom = rects.map(\.maxY).max(), bottom > top else { return .zero }
+        return CGRect(x: 0, y: top, width: bounds.width, height: bottom - top)
+    }
+
+    private func accessElements() -> [UIAccessibilityElement] {
+        if let list = suggestionFrame(), list.height > 1 {
+            let words = suggestionWords()
+            if !words.isEmpty { return rowElements(words, in: list) }
+        }
+        return keyElements()
+    }
+
+    private func keyElements() -> [UIAccessibilityElement] {
+        keys(bounds.width).compactMap { key in
+            guard key.rect.width > 1, key.rect.height > 1 else { return nil }
+            let label = keyLabel(key)
+            guard !label.isEmpty else { return nil }
+            let element = UIAccessibilityElement(accessibilityContainer: access)
+            element.accessibilityLabel = label
+            element.accessibilityTraits = .button
+            let local = key.rect.offsetBy(dx: -access.frame.minX, dy: -access.frame.minY)
+            element.accessibilityFrameInContainerSpace = local
+            element.accessibilityFrame = UIAccessibility.convertToScreenCoordinates(local, in: access)
+            return element
+        }
+    }
+
+    private func rowElements(_ words: [String], in list: CGRect) -> [UIAccessibilityElement] {
+        let offset = suggestionList().offset
+        return words.enumerated().compactMap { index, word in
+            let y = list.minY + CGFloat(index) * SuggestionList.rowHeight - offset
+            let row = CGRect(x: list.minX, y: y, width: list.width, height: SuggestionList.rowHeight)
+            guard row.intersects(list) else { return nil }
+            let number = index + 1
+            let element = UIAccessibilityElement(accessibilityContainer: access)
+            element.accessibilityIdentifier = "suggestion-row-\(number)"
+            element.accessibilityLabel = "\(number), \(word)"
+            element.accessibilityTraits = .button
+            let local = row.offsetBy(dx: -access.frame.minX, dy: -access.frame.minY)
+            element.accessibilityFrameInContainerSpace = local
+            element.accessibilityFrame = UIAccessibility.convertToScreenCoordinates(local, in: access)
+            return element
+        }
+    }
+
+    private func keyLabel(_ key: Key) -> String {
+        switch key.action {
+        case .char(let c): return c
+        case .shift: return "shift"
+        case .backspace: return "delete"
+        case .globe: return "Next keyboard"
+        case .space: return spaceLabel()
+        case .returnKey: return "return"
+        case .dismiss: return "Hide keyboard"
+        case .symbols, .page: return ""
+        }
+    }
+
+    /// The drawn keys are not in the accessibility tree. This view publishes them, and the list rows when that list is open.
+    /// Touches pass through to the touch layer, which still decides what a tap does.
+    private final class KeyBandAccess: UIView {
+        var refresh: (() -> [UIAccessibilityElement])?
+        override func point(inside point: CGPoint, with event: UIEvent?) -> Bool { false }
+        override var accessibilityElements: [Any]? {
+            get { refresh?() }
+            set {}
+        }
+    }
 
     override func willMove(toWindow newWindow: UIWindow?) {
         if newWindow == nil { reset() }

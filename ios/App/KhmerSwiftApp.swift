@@ -230,6 +230,14 @@ private struct Copy {
 private final class EmbeddedKeyboardFieldView: UITextField {
     private let keyboard = KeyboardViewController()
     override var inputViewController: UIInputViewController? { keyboard }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        guard window != nil else { return }
+        // The test also taps the field. Becoming first responder here shows the keyboard
+        // even when that tap lands on the card around the field.
+        DispatchQueue.main.async { [weak self] in self?.becomeFirstResponder() }
+    }
 }
 
 private struct EmbeddedKeyboardField: UIViewRepresentable {

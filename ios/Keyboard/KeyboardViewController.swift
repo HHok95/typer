@@ -221,6 +221,8 @@ final class KeyboardViewController: UIInputViewController {
         layer.moveCursor = { [unowned self] in moveCaret(clusters: $0, lines: $1) }
         layer.panelChanged = { [unowned self] in model.panel = $0; model.panelSelected = $1 }
         layer.wordDelete = { [unowned self] in deleteWord() }
+        layer.suggestionWords = { [unowned self] in model.suggestions }
+        layer.spaceLabel = { [unowned self] in model.tipKhmer ? "ដកឃ្លា" : "space" }
         layer.suggestionFrame = { [unowned self] in
             guard model.showAll, !model.typed.isEmpty, !model.suggestions.isEmpty else { return nil }
             return SuggestionList.frame(metrics: model.metrics, keyboardHeight: model.height, width: self.view.bounds.width)
