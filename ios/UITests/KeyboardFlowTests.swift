@@ -31,7 +31,9 @@ final class KeyboardFlowTests: XCTestCase {
         typePhrase(app)
         let shown = waitForKhmerSuggestion(app)
         shot("suggestions")
-        XCTAssertFalse(shown.isEmpty, "the suggestion bar did not show Khmer")
+        let khmer = CharacterSet(charactersIn: "\u{1780}"..."\u{17FF}")
+        XCTAssertTrue(shown.unicodeScalars.contains { khmer.contains($0) },
+                      "suggestion slot was \(shown.debugDescription), field was \(fieldText(field).debugDescription)")
 
         let count = identified(app, "suggestion-count")
         XCTAssertTrue(count.waitForExistence(timeout: 8), "the suggestion count was not on the bar")
@@ -52,26 +54,25 @@ final class KeyboardFlowTests: XCTestCase {
         XCTAssertFalse(fieldText(field).contains(word), "the field still had \(word): \(fieldText(field))")
     }
 
-    /// The keyboard is on the page under the try field. Scroll until a key is on screen.
+    /// The keyboard is on the page under the try field. Scroll until our shift key is on screen.
+    /// The system keyboard also has a key labeled shift, so this matches key-shift only.
     private func revealKeyboard(_ app: XCUIApplication) {
-        let shift = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "shift")).firstMatch
+        let shift = identified(app, "key-shift")
         for _ in 0..<6 {
             if shift.exists, shift.isHittable { return }
             app.swipeUp()
         }
         let seen = app.descendants(matching: .any).allElementsBoundByIndex.prefix(40).map(\.label).filter { !$0.isEmpty }
-        XCTAssertTrue(shift.waitForExistence(timeout: 5), "the keyboard did not appear. visible: \(seen.joined(separator: " | "))")
+        let system = app.keyboards.firstMatch.exists
+        XCTAssertTrue(shift.waitForExistence(timeout: 5),
+                      "key-shift was not on screen. system keyboard \(system). visible: \(seen.joined(separator: " | "))")
     }
 
     /// A fresh field starts shifted. One shift tap turns that off, then the letters of "knhom tov".
     private func typePhrase(_ app: XCUIApplication) {
-        tap(keyboardKey(app, labels: ["shift"]))
-        for letter in ["k", "n", "h", "o", "m"] {
-            tap(keyboardKey(app, labels: [letter, letter.uppercased()]))
-        }
-        tap(keyboardKey(app, labels: ["space", "ដកឃ្លា"]))
-        for letter in ["t", "o", "v"] {
-            tap(keyboardKey(app, labels: [letter, letter.uppercased()]))
+        tap(keyboardKey(app, "key-shift"))
+        for letter in ["k", "n", "h", "o", "m", "space", "t", "o", "v"] {
+            tap(keyboardKey(app, "key-\(letter)"))
         }
     }
 
@@ -95,7 +96,7 @@ final class KeyboardFlowTests: XCTestCase {
     }
 
     private func delete(_ word: String, from field: XCUIElement, in app: XCUIApplication) {
-        let key = keyboardKey(app, labels: ["delete"])
+        let key = keyboardKey(app, "key-delete")
         var left = max(word.count + 12, 8)
         while fieldText(field).contains(word), left > 0 {
             tap(key)
@@ -117,12 +118,11 @@ final class KeyboardFlowTests: XCTestCase {
         app.descendants(matching: .any).matching(identifier: identifier).firstMatch
     }
 
-    private func keyboardKey(_ app: XCUIApplication, labels: [String]) -> XCUIElement {
-        let pred = NSPredicate(format: "label IN %@", labels as NSArray)
-        let match = app.descendants(matching: .any).matching(pred).firstMatch
+    private func keyboardKey(_ app: XCUIApplication, _ identifier: String) -> XCUIElement {
+        let match = identified(app, identifier)
         if match.waitForExistence(timeout: 8) { return match }
-        let seen = app.descendants(matching: .any).allElementsBoundByIndex.prefix(40).map(\.label).filter { !$0.isEmpty }
-        XCTFail("no key for \(labels.joined(separator: ", ")). visible: \(seen.joined(separator: " | "))")
+        let seen = app.descendants(matching: .any).allElementsBoundByIndex.prefix(40).map(\.identifier).filter { !$0.isEmpty }
+        XCTFail("no \(identifier). system keyboard \(app.keyboards.firstMatch.exists). ids: \(seen.joined(separator: " | "))")
         return match
     }
 

@@ -252,13 +252,48 @@ private final class KeyboardHost {
     init() { keyboard.hostedProxy = proxy }
 }
 
-/// A try field whose keyboard is drawn on the page. An empty input view keeps the system keyboard away.
+/// A zero-size input view is ignored, and the system keyboard appears. That keyboard's shift key
+/// has the same label as ours, so the test types on it and the Khmer bar never updates.
+/// A non-zero stand-in replaces the system keyboard. The page draws our keyboard itself.
+private final class EmbeddedTryField: UITextField {
+    private let blankInput: UIView = {
+        let view = UIView(frame: CGRect(x: 0, y: 0, width: 2, height: 2))
+        view.backgroundColor = .clear
+        view.isAccessibilityElement = false
+        return view
+    }()
+    private let blankAccessory: UIView = {
+        let view = UIView(frame: CGRect(x: 0, y: 0, width: 2, height: 2))
+        view.backgroundColor = .clear
+        view.isAccessibilityElement = false
+        return view
+    }()
+    override var inputView: UIView? {
+        get { blankInput }
+        set {}
+    }
+    override var inputAccessoryView: UIView? {
+        get { blankAccessory }
+        set {}
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        guard window != nil else { return }
+        DispatchQueue.main.async { [weak self] in
+            self?.reloadInputViews()
+            self?.becomeFirstResponder()
+        }
+    }
+}
+
+/// A try field whose keyboard is drawn on the page. The system keyboard stays hidden.
 private struct EmbeddedKeyboardField: UIViewRepresentable {
     @Binding var text: String
     let proxy: FieldProxy
 
-    func makeUIView(context: Context) -> UITextField {
-        let field = UITextField()
+    func makeUIView(context: Context) -> EmbeddedTryField {
+        let field = EmbeddedTryField()
         field.font = .systemFont(ofSize: 20)
         field.textColor = .label
         field.tintColor = .label
@@ -267,16 +302,12 @@ private struct EmbeddedKeyboardField: UIViewRepresentable {
         field.spellCheckingType = .no
         field.smartQuotesType = .no
         field.smartDashesType = .no
-        let blank = UIView(frame: CGRect(x: 0, y: 0, width: 0, height: 0))
-        field.inputView = blank
-        field.inputAccessoryView = UIView(frame: .zero)
         proxy.field = field
         field.addTarget(context.coordinator, action: #selector(Coordinator.changed(_:)), for: .editingChanged)
-        DispatchQueue.main.async { field.becomeFirstResponder() }
         return field
     }
 
-    func updateUIView(_ field: UITextField, context: Context) {
+    func updateUIView(_ field: EmbeddedTryField, context: Context) {
         proxy.field = field
         // Leave the field alone while it is being typed into. A SwiftUI refresh would otherwise
         // put the stale binding back and wipe the word the keyboard just inserted.

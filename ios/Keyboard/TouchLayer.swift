@@ -94,6 +94,7 @@ final class TouchLayer: UIView {
             let label = keyLabel(key)
             guard !label.isEmpty else { return nil }
             let element = UIAccessibilityElement(accessibilityContainer: access)
+            element.accessibilityIdentifier = keyIdentifier(key)
             element.accessibilityLabel = label
             element.accessibilityTraits = .button
             let local = key.rect.offsetBy(dx: -access.frame.minX, dy: -access.frame.minY)
@@ -118,6 +119,20 @@ final class TouchLayer: UIView {
             element.accessibilityFrameInContainerSpace = local
             element.accessibilityFrame = UIAccessibility.convertToScreenCoordinates(local, in: access)
             return element
+        }
+    }
+
+    /// Stable names. The system keyboard uses the same labels (shift, delete), so the test matches these instead.
+    private func keyIdentifier(_ key: Key) -> String {
+        switch key.action {
+        case .char(let c): return "key-\(c.lowercased())"
+        case .shift: return "key-shift"
+        case .backspace: return "key-delete"
+        case .space: return "key-space"
+        case .returnKey: return "key-return"
+        case .globe: return "key-globe"
+        case .dismiss: return "key-dismiss"
+        case .symbols, .page: return ""
         }
     }
 
