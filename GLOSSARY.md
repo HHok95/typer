@@ -2,7 +2,7 @@
 
 **Sing**: Romanized Khmer as people type it in chat. No strict spelling rule: `nh`, `knh`, `knhom` can all mean ខ្ញុំ.
 
-**Phrase**: The Sing text the user is typing and has not committed yet, e.g. `knhom tov sala`. Space-separated words stay in one Phrase.
+**Phrase**: The Sing text the user is typing and has not committed yet, e.g. `nham bay nov`. Space-separated words stay in one Phrase.
 
 **Suggestion**: One Khmer rewrite of the Phrase offered to the user. The first Suggestion rewrites the whole Phrase; others cover single words.
 

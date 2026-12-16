@@ -7,7 +7,7 @@
 Typer lets you type Khmer the way you already chat in Latin letters (Sing Khmer):
 
 ```
-knhom tov sala rean   →   ខ្ញុំទៅសាលារៀន
+nham bay nov          →   ញ៉ាំបាយនៅ
 anh ot jg tv teas te  →   អញអត់ចង់ទៅផ្ទះទេ
 ```
 
@@ -98,7 +98,7 @@ Switch to Typer:
 Type Khmer in Latin letters, with spaces between words. Type the whole phrase: a list of suggestions appears under your text, and the first one is usually the whole phrase in Khmer.
 
 ```
-knhom tov sala rean   →   ខ្ញុំទៅសាលារៀន
+nham bay nov   →   ញ៉ាំបាយនៅ
 ```
 
 | Key | What it does |
@@ -187,13 +187,13 @@ Download and run the installer again (on a Mac you can also run the Terminal com
 
 ## Development
 
-Sing Khmer input engine: `knhom tov sala rean` → `ខ្ញុំទៅសាលារៀន`.
+Sing Khmer input engine: `nham bay nov` → `ញ៉ាំបាយនៅ`.
 
 ```
 python3 data/build.py                                  # raw sources -> data/out/{lexicon,generated,ngrams,english}.tsv
 python3 -I data/romanize.py                            # score the rule-based speller; or pass Khmer words to see spellings
 cd engine && cargo test --release                      # unit + real-data check
-cd .. && engine/target/release/typer "knhom tov sala rean"
+cd .. && engine/target/release/typer "nham bay nov"
 engine/target/release/typer                            # REPL; type a number after a phrase to pick/learn it
 engine/target/release/typer eval eval/test.tsv         # top-1 / top-3 accuracy
 ```
@@ -222,7 +222,7 @@ Release: `git tag v0.1.1 && git push origin v0.1.1`. CI (`.github/workflows/ci.y
 
 Then System Settings → Keyboard → Input Sources → Edit → + → Khmer → **Typer / សរសេរ**. Switch with Ctrl-Space / Globe.
 
-Type `knhom tov sala rean`: ↓/↑ or Tab/Shift-Tab = move highlight, Enter = insert highlighted, 1-9 = pick, Esc = keep latin, Delete = edit, symbols join the phrase,
+Type `nham bay nov`: ↓/↑ or Tab/Shift-Tab = move highlight, Enter = insert highlighted, 1-9 = pick, Esc = keep latin, Delete = edit, symbols join the phrase,
 tap Ctrl alone (nothing typed) = toggle English passthrough.
 Picks are learned into `~/Library/Application Support/Typer/` (`user.tsv`).
 After a rebuild, `install` restarts the input method; if it still looks stale, switch input source away and back.

@@ -56,7 +56,7 @@ Section: utils
 Priority: optional
 Homepage: https://bayon-labs.github.io/typer/
 Description: Typer: type Khmer in Latin letters (Sing Khmer)
- An IBus input method. Type "knhom tov sala rean" and pick the Khmer sentence.
+ An IBus input method. Type "nham bay nov" and pick the Khmer sentence.
  Spell however you chat; it learns from what you pick. Works offline.
 EOF
 # ibus-daemon only rescans components when it starts; tell the user so instead of killing their session.
