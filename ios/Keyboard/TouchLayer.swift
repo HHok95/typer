@@ -53,7 +53,10 @@ final class TouchLayer: UIView {
 
     /// This view sits over the keys and takes their touches. Accessibility and UI tests still see the SwiftUI
     /// keys and the suggestion list underneath. Touch delivery stays on `point(inside:)`.
-    override func accessibilityHitTest(_ point: CGPoint) -> UIView? { nil }
+    /// iOS 18 and later call this method. The one-argument form is gone from the iOS 27 SDK.
+    /// Nil tells the search to keep looking, so the keys and the suggestion list stay visible.
+    @available(iOS 18.0, *)
+    override func accessibilityHitTest(_ point: CGPoint, event: UIEvent?) -> Any? { nil }
 
     override func willMove(toWindow newWindow: UIWindow?) {
         if newWindow == nil { reset() }
