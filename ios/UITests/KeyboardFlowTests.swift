@@ -169,21 +169,31 @@ final class KeyboardFlowTests: XCTestCase {
     @discardableResult
     private func open(_ app: XCUIApplication, anyOf labels: [String]) -> Bool {
         let names = labels as NSArray
-        let query = app.cells.matching(NSPredicate(format: "label IN %@", names))
-            .union(app.buttons.matching(NSPredicate(format: "label IN %@", names)))
-        return revealAndTap(query.firstMatch, in: app, describe: labels.joined(separator: " or "))
+        return revealAndTap(
+            app.cells.matching(NSPredicate(format: "label IN %@", names)),
+            or: app.buttons.matching(NSPredicate(format: "label IN %@", names)),
+            in: app,
+            describe: labels.joined(separator: " or ")
+        )
     }
 
     @discardableResult
     private func open(_ app: XCUIApplication, beginsWith prefix: String) -> Bool {
-        let query = app.cells.matching(NSPredicate(format: "label BEGINSWITH %@", prefix))
-            .union(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", prefix)))
-        return revealAndTap(query.firstMatch, in: app, describe: prefix)
+        revealAndTap(
+            app.cells.matching(NSPredicate(format: "label BEGINSWITH %@", prefix)),
+            or: app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", prefix)),
+            in: app,
+            describe: prefix
+        )
     }
 
-    private func revealAndTap(_ element: XCUIElement, in app: XCUIApplication, describe: String) -> Bool {
+    /// Cells and buttons are separate queries. `XCUIElementQuery` has no `union` in the iOS 27 SDK.
+    private func revealAndTap(_ cells: XCUIElementQuery, or buttons: XCUIElementQuery, in app: XCUIApplication, describe: String) -> Bool {
         for _ in 0..<8 {
-            if element.exists { element.tap(); return true }
+            let cell = cells.firstMatch
+            if cell.exists { cell.tap(); return true }
+            let button = buttons.firstMatch
+            if button.exists { button.tap(); return true }
             app.swipeUp()
         }
         XCTFail("could not find \(describe). Cells: \(names(app.cells))")
