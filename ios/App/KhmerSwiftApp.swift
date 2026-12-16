@@ -324,10 +324,53 @@ private struct EmbeddedKeyboardField: UIViewRepresentable {
     }
 }
 
-private struct HostedKeyboard: UIViewControllerRepresentable {
+/// UIViewControllerRepresentable hides the controller's accessibility elements from XCUITest,
+/// so the keys never appear. This view is the representable's view, and the controller stays a child
+/// so the keyboard still gets appearance callbacks.
+private final class KeyboardHostView: UIView {
     let controller: KeyboardViewController
-    func makeUIViewController(context: Context) -> KeyboardViewController { controller }
-    func updateUIViewController(_ controller: KeyboardViewController, context: Context) {}
+    private var attached = false
+
+    init(_ controller: KeyboardViewController) {
+        self.controller = controller
+        super.init(frame: .zero)
+        isAccessibilityElement = false
+        controller.view.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(controller.view)
+        NSLayoutConstraint.activate([
+            controller.view.leadingAnchor.constraint(equalTo: leadingAnchor),
+            controller.view.trailingAnchor.constraint(equalTo: trailingAnchor),
+            controller.view.topAnchor.constraint(equalTo: topAnchor),
+            controller.view.bottomAnchor.constraint(equalTo: bottomAnchor),
+        ])
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        guard window != nil, !attached, let parent = enclosingController else { return }
+        attached = true
+        parent.addChild(controller)
+        controller.beginAppearanceTransition(true, animated: false)
+        controller.endAppearanceTransition()
+        controller.didMove(toParent: parent)
+    }
+
+    private var enclosingController: UIViewController? {
+        var responder: UIResponder? = self
+        while let next = responder?.next {
+            if let controller = next as? UIViewController { return controller }
+            responder = next
+        }
+        return nil
+    }
+}
+
+private struct HostedKeyboard: UIViewRepresentable {
+    let controller: KeyboardViewController
+    func makeUIView(context: Context) -> KeyboardHostView { KeyboardHostView(controller) }
+    func updateUIView(_ view: KeyboardHostView, context: Context) {}
 }
 
 struct SetupView: View {
@@ -570,6 +613,7 @@ struct SetupView: View {
                 .homeCard()
                 if embedKeyboard, let host {
                     HostedKeyboard(controller: host.keyboard)
+                        .frame(maxWidth: .infinity)
                         .frame(height: 300)
                 }
                 Text(copy.tryHint)
