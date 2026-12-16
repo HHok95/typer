@@ -51,6 +51,10 @@ final class TouchLayer: UIView {
         return point.y >= top - 3 && point.y <= bottom + 4  // not below the strip while the Clipboard panel is open
     }
 
+    /// This view sits over the keys and takes their touches. Accessibility and UI tests still see the SwiftUI
+    /// keys and the suggestion list underneath. Touch delivery stays on `point(inside:)`.
+    override func accessibilityHitTest(_ point: CGPoint) -> UIView? { nil }
+
     override func willMove(toWindow newWindow: UIWindow?) {
         if newWindow == nil { reset() }
     }

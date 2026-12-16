@@ -20,3 +20,6 @@ sh ios/build.sh
 # in place even when the committed project is stale.
 brew install xcodegen
 (cd ios && xcodegen generate)
+# The software keyboard has to be on screen. A paired hardware keyboard would swallow the key taps.
+defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool NO
+python3 ios/stamp-test-plan.py
