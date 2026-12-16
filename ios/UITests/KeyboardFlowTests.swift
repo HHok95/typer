@@ -59,15 +59,16 @@ final class KeyboardFlowTests: XCTestCase {
         let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
         settings.launch()
         shot("settings")
-        guard open(settings, id: "com.apple.settings.general", label: "General") else { return false }
-        guard open(settings, id: "com.apple.settings.general.keyboard", label: "Keyboard") else { return false }
-        guard open(settings, id: "KEYBOARDS", label: "Keyboards") else { return false }
+        guard open(settings, ids: ["com.apple.settings.general"], label: "General") else { return false }
+        // The Keyboard row is on this page. Wait until About is gone, or the next swipe stays on General.
+        guard open(settings, ids: ["com.apple.settings.general.keyboard"], label: "Keyboard", untilGone: "com.apple.settings.general.about") else { return false }
+        guard open(settings, ids: ["KEYBOARDS", "com.apple.settings.keyboard.keyboards"], label: "Keyboards") else { return false }
         shot("keyboard-list")
         if listed(settings, "KhmerSwift") {
             shot("keyboard-enabled")
             return true
         }
-        guard open(settings, id: "AddNewKeyboard", label: "Add New Keyboard", prefix: "Add New Keyboard") else { return false }
+        guard open(settings, ids: ["AddNewKeyboard"], label: "Add New Keyboard", prefix: "Add New Keyboard") else { return false }
         if !listed(settings, "KhmerSwift") {
             let search = settings.searchFields.firstMatch
             if !search.exists, settings.buttons["Search"].firstMatch.waitForExistence(timeout: 2) {
@@ -78,7 +79,7 @@ final class KeyboardFlowTests: XCTestCase {
                 search.typeText("Khmer")
             }
         }
-        guard open(settings, id: nil, label: "KhmerSwift", prefix: "KhmerSwift") else { return false }
+        guard open(settings, ids: [], label: "KhmerSwift", prefix: "KhmerSwift") else { return false }
         let allow = springboard.buttons["Allow"]
         let allowInSettings = settings.buttons["Allow"]
         if allow.waitForExistence(timeout: 3) || allowInSettings.waitForExistence(timeout: 1) {
@@ -181,40 +182,46 @@ final class KeyboardFlowTests: XCTestCase {
         return found
     }
 
-    /// iOS 27 rows use identifiers such as `KEYBOARDS`. Older rows use the visible label.
-    /// A cell's own hit test can miss, so a button inside the cell is tapped when it is hittable.
+    /// iOS 27 rows are buttons with identifiers. A static text with the same name does not navigate.
+    /// `untilGone` is a control that exists only on the page being left, so the next swipe cannot start early.
     @discardableResult
-    private func open(_ app: XCUIApplication, id: String?, label: String, prefix: String? = nil) -> Bool {
-        let describe = id ?? prefix ?? label
-        for _ in 0..<8 {
-            if let element = match(app, id: id, label: label, prefix: prefix) {
-                activate(element)
-                return true
+    private func open(_ app: XCUIApplication, ids: [String], label: String, prefix: String? = nil, untilGone: String? = nil) -> Bool {
+        let describe = ids.first ?? prefix ?? label
+        for _ in 0..<3 {
+            var tapped = false
+            for _ in 0..<8 {
+                if let element = match(app, ids: ids, label: label, prefix: prefix) {
+                    tap(element)
+                    tapped = true
+                    break
+                }
+                app.swipeUp()
             }
-            app.swipeUp()
+            if !tapped {
+                XCTFail("could not find \(describe). \(visible(app))")
+                return false
+            }
+            guard let untilGone else { return true }
+            if waitUntil(timeout: 5, { !app.buttons[untilGone].exists }) { return true }
         }
-        XCTFail("could not find \(describe). \(visible(app))")
+        XCTFail("\(label) did not open. \(visible(app))")
         return false
     }
 
-    private func match(_ app: XCUIApplication, id: String?, label: String, prefix: String?) -> XCUIElement? {
+    private func match(_ app: XCUIApplication, ids: [String], label: String, prefix: String?) -> XCUIElement? {
         var pool: [XCUIElement] = []
-        if let id {
+        for id in ids {
             pool.append(app.buttons[id])
             pool.append(app.cells[id])
-            pool.append(app.staticTexts[id])
         }
         pool.append(app.buttons[label])
-        pool.append(app.staticTexts[label])
         pool.append(app.cells[label])
         if let prefix {
             let pred = NSPredicate(format: "label BEGINSWITH %@ OR identifier BEGINSWITH %@", prefix, prefix)
             pool.append(app.buttons.matching(pred).firstMatch)
             pool.append(app.cells.matching(pred).firstMatch)
-            pool.append(app.staticTexts.matching(pred).firstMatch)
         }
-        if let hit = pool.first(where: { $0.exists && $0.isHittable }) { return hit }
-        return pool.first(where: \.exists)
+        return pool.first(where: { $0.exists && $0.isHittable })
     }
 
     private func activate(_ element: XCUIElement) {
