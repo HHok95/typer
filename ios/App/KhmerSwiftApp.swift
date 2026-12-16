@@ -324,9 +324,7 @@ private struct EmbeddedKeyboardField: UIViewRepresentable {
     }
 }
 
-/// UIViewControllerRepresentable hides the controller's accessibility elements from XCUITest,
-/// so the keys never appear. This view is the representable's view, and the controller stays a child
-/// so the keyboard still gets appearance callbacks.
+/// Hosts the keyboard controller's view. The controller stays a child so it still gets appearance callbacks.
 private final class KeyboardHostView: UIView {
     let controller: KeyboardViewController
     private var attached = false

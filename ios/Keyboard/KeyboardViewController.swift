@@ -152,7 +152,21 @@ final class KeyboardViewController: UIInputViewController {
         return c
     }()
 
-    override func loadView() { view = ClickInputView(frame: .zero, inputViewStyle: .keyboard) }
+    override func loadView() {
+        // UIInputView is omitted from the app's accessibility tree unless iOS has installed it as the
+        // system keyboard. The test draws this controller on the page, so that view class hid every
+        // key and suggestion from XCUITest (and app.keyboards did not see it either). The extension
+        // still uses UIInputView, which is what makes key clicks audible.
+        if hostedProxy != nil {
+            let plain = UIView(frame: .zero)
+            plain.isMultipleTouchEnabled = true
+            plain.isAccessibilityElement = false
+            plain.accessibilityIdentifier = "hosted-keyboard"
+            view = plain
+            return
+        }
+        view = ClickInputView(frame: .zero, inputViewStyle: .keyboard)
+    }
 
     /// Key touch-down feedback. Both need Full Access; without it we stay silent.
     /// The app's haptic setting (0 off ... 3 strong; medium is Apple's own softness), read as the keyboard appears.

@@ -63,9 +63,12 @@ final class KeyboardFlowTests: XCTestCase {
             app.swipeUp()
         }
         let seen = app.descendants(matching: .any).allElementsBoundByIndex.prefix(40).map(\.label).filter { !$0.isEmpty }
+        let ids = app.descendants(matching: .any).allElementsBoundByIndex.prefix(80).map(\.identifier).filter {
+            $0.contains("key-") || $0.contains("suggestion") || $0 == "hosted-keyboard" || $0 == "try-field"
+        }
         let system = app.keyboards.firstMatch.exists
         XCTAssertTrue(shift.waitForExistence(timeout: 5),
-                      "key-shift was not on screen. system keyboard \(system). visible: \(seen.joined(separator: " | "))")
+                      "key-shift was not on screen. system keyboard \(system). hosted \(identified(app, "hosted-keyboard").exists). ids: \(ids.joined(separator: " | ")). visible: \(seen.joined(separator: " | "))")
     }
 
     /// A fresh field starts shifted. One shift tap turns that off, then the letters of "knhom tov".
