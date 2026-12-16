@@ -310,6 +310,29 @@ final class KeyboardViewController: UIInputViewController {
         return items
     }
 
+    /// A tap on a page accessibility control. The control sits above the touch layer, so the touch never
+    /// reaches it. This runs the same key, count, or row action.
+    func pageAccessTapped(_ identifier: String) {
+        if identifier == "suggestion-count" {
+            model.showAll.toggle()
+            model.listOffset = 0
+            return
+        }
+        if identifier.hasPrefix("suggestion-row-"),
+           let number = Int(identifier.dropFirst("suggestion-row-".count)), number > 0 {
+            closeSuggestionList()
+            handle(composer.candidateTapped(number - 1))
+            return
+        }
+        if identifier == "suggestion-slot-1" {
+            if model.suggestions.isEmpty { handle(composer.rawLatin()) }
+            else { handle(composer.candidateTapped(0)) }
+            return
+        }
+        guard let action = touchLayer?.action(for: identifier) else { return }
+        fire(action)
+    }
+
     /// Near the screen edges iOS holds a touch's start back while it checks for a system edge swipe: a tap still
     /// lands (start and end arrive together) but a long-press opened late. Keys want touches at once.
     override func viewDidAppear(_ animated: Bool) {

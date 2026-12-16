@@ -324,18 +324,21 @@ private struct EmbeddedKeyboardField: UIViewRepresentable {
     }
 }
 
-/// One key or bar control. Hits pass through to the keyboard. XCUITest still sees it, because a
-/// UIView that is an accessibility element is what the page tree actually publishes. The keyboard's
-/// own elements sit inside a nested hosting view and never appear there.
+/// One key or bar control. It is a real accessibility element, which is what XCUITest can see.
+/// A tap here does not reach the touch layer underneath, so the control performs that key itself.
 private final class PageAccessControl: UIView {
+    var onTap: () -> Void = {}
     override init(frame: CGRect) {
         super.init(frame: frame)
         isAccessibilityElement = true
         accessibilityTraits = .button
-        backgroundColor = .clear
+        // A fully clear view is see-through to hits since iOS 26, so the tap never arrived.
+        backgroundColor = UIColor(white: 0.5, alpha: 0.015)
+        let tap = UITapGestureRecognizer(target: self, action: #selector(tapped))
+        addGestureRecognizer(tap)
     }
     required init?(coder: NSCoder) { fatalError() }
-    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool { false }
+    @objc private func tapped() { onTap() }
 }
 
 /// Hosts the keyboard controller's view. The controller stays a child so it still gets appearance callbacks.
@@ -379,6 +382,7 @@ private final class KeyboardHostView: UIView {
             control.accessibilityIdentifier = item.identifier
             control.accessibilityLabel = item.label
             control.frame = controller.view.convert(item.frame, to: self)
+            control.onTap = { [weak self] in self?.controller.pageAccessTapped(item.identifier) }
             control.isHidden = false
         }
         for (identifier, control) in access where !live.contains(identifier) {

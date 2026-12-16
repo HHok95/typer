@@ -90,6 +90,11 @@ final class TouchLayer: UIView {
         return keyItems()
     }
 
+    /// The key the page host should fire for an accessibility id. Nil for the suggestion bar.
+    func action(for identifier: String) -> KeyAction? {
+        keys(bounds.width).first { keyIdentifier($0) == identifier }?.action
+    }
+
     private func keyItems() -> [(identifier: String, label: String, frame: CGRect)] {
         keys(bounds.width).compactMap { key in
             guard key.rect.width > 1, key.rect.height > 1 else { return nil }
