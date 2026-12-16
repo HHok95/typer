@@ -8,6 +8,10 @@ public struct SuggestionList: Equatable {
     public static let rowHeight: CGFloat = 48
     /// Travel below this stays a tap. At this distance the finger is scrolling.
     public static let dragStart: CGFloat = 12
+    /// The open list meets both edges of the keyboard. No card inset.
+    public static let horizontalInset: CGFloat = 0
+    /// A flat list. A radius would turn it into a floating panel.
+    public static let cornerRadius: CGFloat = 0
 
     public var count: Int
     public var offset: CGFloat
@@ -84,5 +88,61 @@ public struct SuggestionTouch: Equatable {
     public func lifted(at y: CGFloat, in list: SuggestionList, time: TimeInterval) -> Int? {
         guard !scrolling, time >= began else { return nil }
         return list.row(at: y)
+    }
+}
+
+/// One piece of the suggestion bar, in display order.
+/// `SuggestionBar.slots` is the order. Changing that list is the layout change.
+public enum BarSlot: Equatable {
+    case englishToggle
+    case khmerToggle
+    /// The second Khmer candidate, or the third English word. Empty when there is none.
+    case secondCandidate
+    /// The top Khmer candidate, or the second English word.
+    case topCandidate
+    /// The typed Latin, or the English word, in quotes.
+    case quotedInput
+    case count
+    case clipboard
+    /// Idle help. It fills the middle of the bar and has no dividers.
+    case hint
+    case paste
+    /// Nothing typed and no hint. Two short rules, as on the empty system bar.
+    case resting
+}
+
+public enum SuggestionBar {
+    /// Measured on the iOS 26 system keyboard (iPhone 16e). The rules are 24 pt, centred in the bar.
+    public static let dividerLength: CGFloat = 24
+
+    /// Left to right. Toggles stay first. The count button stays after the quoted text.
+    /// A later layout pass reorders this list and the divider rule below.
+    public static func slots(typed: Bool, suggestionCount: Int, englishCount: Int,
+                             paste: Bool, hint: Bool, clipboard: Bool) -> [BarSlot] {
+        var out: [BarSlot] = [.englishToggle, .khmerToggle]
+        if paste {
+            out.append(.paste)
+        } else if typed || englishCount > 1 {
+            out.append(contentsOf: [.secondCandidate, .topCandidate, .quotedInput])
+        } else if hint {
+            out.append(.hint)
+        } else {
+            out.append(.resting)
+        }
+        if typed && suggestionCount > 0 && !paste { out.append(.count) }
+        if clipboard { out.append(.clipboard) }
+        return out
+    }
+
+    /// A rule sits only between the candidate and quoted slots. The hint, toggles, count and clipboard have none.
+    public static func showsDivider(between a: BarSlot, and b: BarSlot) -> Bool {
+        isText(a) && isText(b)
+    }
+
+    private static func isText(_ slot: BarSlot) -> Bool {
+        switch slot {
+        case .secondCandidate, .topCandidate, .quotedInput: return true
+        default: return false
+        }
     }
 }

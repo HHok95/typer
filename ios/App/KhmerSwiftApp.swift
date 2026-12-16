@@ -238,29 +238,32 @@ struct SetupView: View {
 
     var body: some View {
         let copy = khmer ? Copy.khmer : Copy.english
-        ScrollViewReader { scroller in
-            ScrollView {
-                VStack(alignment: .leading, spacing: 24) {
-                    header(copy)
-                    keyboard(copy)
-                    preferences(copy)
-                    privacy(copy)
-                    tryIt(copy).id("try")  // the gap stays above the keyboard
+        // The page color runs under the status bar. The scroll view stays in the safe area.
+        ZStack {
+            Home.page.ignoresSafeArea()
+            ScrollViewReader { scroller in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 24) {
+                        header(copy)
+                        keyboard(copy)
+                        preferences(copy)
+                        privacy(copy)
+                        tryIt(copy).id("try")  // the gap stays above the keyboard
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 16)
+                    .padding(.top, 12)
+                    .padding(.bottom, 16)  // the helper clears the home indicator
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 16)
-                .padding(.top, 12)
-                .padding(.bottom, 16)  // the helper clears the home indicator
-            }
-            .background(Home.page.ignoresSafeArea())
-            .scrollDismissesKeyboard(.never)
-            .contentShape(Rectangle())
-            .onTapGesture { typing = false }  // tap outside the field closes the keyboard
-            .onChange(of: typing) { _, on in
-                guard on else { return }
-                // wait for the keyboard to take its space, then lift the field above it
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
-                    withAnimation { scroller.scrollTo("try", anchor: .bottom) }
+                .scrollDismissesKeyboard(.never)
+                .contentShape(Rectangle())
+                .onTapGesture { typing = false }  // tap outside the field closes the keyboard
+                .onChange(of: typing) { _, on in
+                    guard on else { return }
+                    // wait for the keyboard to take its space, then lift the field above it
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                        withAnimation { scroller.scrollTo("try", anchor: .bottom) }
+                    }
                 }
             }
         }

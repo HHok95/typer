@@ -66,20 +66,39 @@ final class KeyboardShotTests: XCTestCase {
             attach(open, name + "-suggestion-list" + suffix)
             assertCountButton(closed, style: style)
             assertCountButton(open, style: style)
+            assertListIsEdgeToEdge(open, style: style)
             assertListCoversKeys(open, differsFrom: closed)
         }
     }
 
-    /// The count button is a key-colored cap at the trailing end of the bar.
-    /// The sample sits above the caption, where the bar itself is the tray color.
+    /// The count control keeps its number and has no key-colored fill. The bar behind it is the tray.
     private func assertCountButton(_ image: UIImage, style: UIUserInterfaceStyle) {
-        let xs: [CGFloat] = [320, 336, 348, 359, 370, 380]
-        let hit = xs.contains { x in
-            let rgb = pixel(image, CGPoint(x: x, y: 12))
-            if style == .dark { return abs(rgb.0 - 61) < 14 && abs(rgb.1 - 61) < 14 && abs(rgb.2 - 61) < 14 }
+        let cap = (330..<385).contains { x in
+            let rgb = pixel(image, CGPoint(x: CGFloat(x), y: 6))
+            if style == .dark { return abs(rgb.0 - 61) < 10 && abs(rgb.1 - 61) < 10 }
             return rgb.0 > 250 && rgb.1 > 250 && rgb.2 > 250
         }
-        XCTAssertTrue(hit, "count button fill was not found along the bar")
+        XCTAssertFalse(cap, "the count control still has a key fill")
+        let glyph = (320..<386).contains { x in
+            let rgb = pixel(image, CGPoint(x: CGFloat(x), y: 22))
+            if style == .dark { return rgb.0 > 200 }
+            return rgb.0 < 40
+        }
+        XCTAssertTrue(glyph, "the count number was not drawn in the bar")
+    }
+
+    /// The open list meets both edges. A card would leave the tray in the side inset and a key fill inside it.
+    private func assertListIsEdgeToEdge(_ image: UIImage, style: UIUserInterfaceStyle) {
+        let edge = pixel(image, CGPoint(x: 2, y: 80))
+        let inner = pixel(image, CGPoint(x: 8, y: 80))
+        if style == .dark {
+            XCTAssertLessThan(edge.0, 40, "list edge was \(edge)")
+            XCTAssertLessThan(inner.0, 40, "list inset was \(inner)")
+        } else {
+            XCTAssertEqual(edge.0, 223, accuracy: 14, "list edge was \(edge)")
+            XCTAssertEqual(inner.0, 223, accuracy: 14, "list inset was \(inner)")
+            XCTAssertLessThan(inner.0, 245, "list still looks like a white card")
+        }
     }
 
     /// The list fill is the key color, so the middle of a cap stays the same. These points are the letters on the caps.
@@ -113,6 +132,24 @@ final class KeyboardShotTests: XCTestCase {
         if let url = bundle.url(forResource: "data", withExtension: nil) { return url.path }
         let nested = (bundle.resourcePath ?? "") + "/data"
         return FileManager.default.fileExists(atPath: nested + "/lexicon.tsv") ? nested : nil
+    }
+
+    /// The active language toggle is a filled pill, full strength, in both appearances.
+    func testActiveToggleFill() {
+        let light = render(style: .light, typed: "", suggestions: [], layout: .khmer).image
+        let dark = render(style: .dark, typed: "", suggestions: [], layout: .khmer).image
+        attach(light, "khmerswift-light-toggle")
+        attach(dark, "khmerswift-dark-toggle")
+        // Left of the ក glyph, inside the pill. The button starts after EN and a 2 pt inset.
+        let spot = CGPoint(x: 56, y: 26)
+        let lightFill = pixel(light, spot)
+        let darkFill = pixel(dark, spot)
+        XCTAssertEqual(lightFill.0, 229, accuracy: 8, "light toggle fill was \(lightFill)")
+        XCTAssertEqual(lightFill.1, 229, accuracy: 8)
+        XCTAssertEqual(lightFill.2, 234, accuracy: 8)
+        XCTAssertEqual(darkFill.0, 58, accuracy: 8, "dark toggle fill was \(darkFill)")
+        XCTAssertEqual(darkFill.1, 58, accuracy: 8)
+        XCTAssertEqual(darkFill.2, 60, accuracy: 8)
     }
 
     func testFlipRestylesWithoutReloading() {
@@ -189,7 +226,7 @@ final class KeyboardShotTests: XCTestCase {
         add(att)
     }
 
-    private func render(style: UIUserInterfaceStyle, typed: String, suggestions: [String], followTrait: Bool = false, showAll: Bool = false) -> (image: UIImage, window: UIWindow, host: UIHostingController<KeyboardView>) {
+    private func render(style: UIUserInterfaceStyle, typed: String, suggestions: [String], followTrait: Bool = false, showAll: Bool = false, layout: Composer.Layout = .sing) -> (image: UIImage, window: UIWindow, host: UIHostingController<KeyboardView>) {
         let model = KeyboardModel()
         model.metrics = .phone
         model.typed = typed
@@ -197,7 +234,7 @@ final class KeyboardShotTests: XCTestCase {
         model.showAll = showAll
         model.needsGlobe = false
         model.mode = "ខ"
-        model.layout = .sing
+        model.layout = layout
         model.canToggle = typed.isEmpty
         model.canSwitch = typed.isEmpty
         model.hint = typed.isEmpty ? BarHint.text(khmer: false) : nil

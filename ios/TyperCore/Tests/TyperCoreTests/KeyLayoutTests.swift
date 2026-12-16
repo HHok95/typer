@@ -96,27 +96,21 @@ final class KeyLayoutTests: XCTestCase {
                 XCTAssertGreaterThanOrEqual(row.first { $0.action == .space }!.rect.width, 100)
             }
         }
-        // 123 keeps the width it had beside the emoji key. The space bar starts at the next gap.
+        // Light and dark share these frames. 123 / space / return is 23 / 47 / 23 of the three keys.
+        assertBottomShares(width: 390, metrics: .phone)
+        assertBottomShares(width: 440, metrics: .phoneLarge)
+        assertBottomShares(width: 320, metrics: .phoneHome)
         let wide = KeyLayout.keys(width: 390, page: .letters, upper: false, globe: false)
         let page = wide.filter { $0.action == .page }.max { $0.rect.minY < $1.rect.minY }!
-        let space = wide.filter { $0.action == .space }.max { $0.rect.minY < $1.rect.minY }!
-        let ret = wide.filter { $0.action == .returnKey }.max { $0.rect.minY < $1.rect.minY }!
-        XCTAssertEqual(page.rect.width, 41.875, accuracy: 0.15)
-        XCTAssertEqual(ret.rect.width, 89.75, accuracy: 0.15)
-        XCTAssertLessThan(page.rect.width, ret.rect.width)
-        XCTAssertEqual(space.rect.minX, page.rect.maxX + KeyMetrics.phone.gap, accuracy: 0.15)
-        XCTAssertGreaterThan(space.rect.width, 220)
-        let proMax = KeyLayout.keys(width: 440, page: .letters, upper: false, globe: false, metrics: .phoneLarge)
-        let pageMax = proMax.filter { $0.action == .page }.max { $0.rect.minY < $1.rect.minY }!
-        let spaceMax = proMax.filter { $0.action == .space }.max { $0.rect.minY < $1.rect.minY }!
-        let retMax = proMax.filter { $0.action == .returnKey }.max { $0.rect.minY < $1.rect.minY }!
-        XCTAssertLessThan(pageMax.rect.width, retMax.rect.width)
-        XCTAssertEqual(spaceMax.rect.minX, pageMax.rect.maxX + KeyMetrics.phoneLarge.gap, accuracy: 0.15)
+        let withGlobe = KeyLayout.keys(width: 390, page: .letters, upper: false, globe: true)
+        let pageGlobe = withGlobe.filter { $0.action == .page }.max { $0.rect.minY < $1.rect.minY }!
+        XCTAssertEqual(pageGlobe.rect.width, page.rect.width, accuracy: 0.15)
+        XCTAssertGreaterThanOrEqual(withGlobe.first { $0.action == .space }!.rect.width, 100)
         let land = KeyLayout.keys(width: 844, page: .letters, upper: false, globe: false, metrics: .phoneLandscape)
         let landRow = land.filter { $0.rect.minY == land.map(\.rect.minY).max()! }.sorted { $0.rect.minX < $1.rect.minX }
         XCTAssertEqual(landRow.map(\.action), [.page, .space, .returnKey])
-        let withGlobe = KeyLayout.keys(width: 844, page: .letters, upper: false, globe: true, metrics: .phoneLandscape)
-        let globeRow = withGlobe.filter { $0.rect.minY == withGlobe.map(\.rect.minY).max()! }.sorted { $0.rect.minX < $1.rect.minX }
+        let landGlobe = KeyLayout.keys(width: 844, page: .letters, upper: false, globe: true, metrics: .phoneLandscape)
+        let globeRow = landGlobe.filter { $0.rect.minY == landGlobe.map(\.rect.minY).max()! }.sorted { $0.rect.minX < $1.rect.minX }
         XCTAssertEqual(globeRow.map(\.action), [.page, .globe, .space, .returnKey])
     }
 
@@ -384,6 +378,59 @@ extension KeyLayoutTests {
         XCTAssertEqual(lineOffset(before: "ab", after: "cdefg\nxy", lines: 1, wrap: 4), 4)     // row 1 of "abcdefg" ends at 7: col 2 -> 6
         XCTAssertEqual(lineOffset(before: "abcdefg\nx", after: "", lines: -1, wrap: 4), -4)    // col 1 -> last row of the line above (4+1)
         XCTAssertEqual(lineOffset(before: "ខ្ញុំទៅ", after: "", lines: -1, wrap: 1), -"ទៅ".utf16.count)  // a coeng stack is one cluster
+    }
+
+    /// Phone portrait only. 123 and return match, and the space bar is the wide key between them.
+    func assertBottomShares(width: CGFloat, metrics: KeyMetrics) {
+        let ks = KeyLayout.keys(width: width, page: .letters, upper: false, globe: false, metrics: metrics)
+        let row = ks.filter { $0.rect.minY == ks.map(\.rect.minY).max()! }
+        let page = row.first { $0.action == .page }!
+        let space = row.first { $0.action == .space }!
+        let ret = row.first { $0.action == .returnKey }!
+        let sum = page.rect.width + space.rect.width + ret.rect.width
+        XCTAssertEqual(page.rect.width / sum, 23.0 / 93, accuracy: 0.002, "123 on \(width)")
+        XCTAssertEqual(space.rect.width / sum, 47.0 / 93, accuracy: 0.002, "space on \(width)")
+        XCTAssertEqual(ret.rect.width / sum, 23.0 / 93, accuracy: 0.002, "return on \(width)")
+        XCTAssertEqual(page.rect.width, ret.rect.width, accuracy: 0.05)
+        XCTAssertEqual(space.rect.minX, page.rect.maxX + metrics.gap, accuracy: 0.05)
+        XCTAssertEqual(ret.rect.maxX, width - metrics.side, accuracy: 0.05)
+        XCTAssertGreaterThan(page.rect.width / width, 0.20)
+        XCTAssertLessThan(page.rect.width / width, 0.26)
+    }
+
+    func testSuggestionListIsEdgeToEdgeWithNoCard() {
+        let width: CGFloat = 390
+        let height = KeyMetrics.phone.height(extraRow: false)
+        let frame = SuggestionList.frame(metrics: .phone, keyboardHeight: height, width: width)
+        XCTAssertEqual(frame.minX, 0)
+        XCTAssertEqual(frame.width, width)
+        XCTAssertEqual(frame.minY, KeyMetrics.phone.strip, accuracy: 0.01)
+        XCTAssertEqual(SuggestionList.horizontalInset, 0)
+        XCTAssertEqual(SuggestionList.cornerRadius, 0)
+    }
+
+    /// The current order. A layout change is this list, plus the divider rule.
+    func testSuggestionBarSlotOrderStaysUntilTheLayoutPass() {
+        XCTAssertEqual(
+            SuggestionBar.slots(typed: true, suggestionCount: 9, englishCount: 0, paste: false, hint: false, clipboard: false),
+            [.englishToggle, .khmerToggle, .secondCandidate, .topCandidate, .quotedInput, .count])
+        XCTAssertEqual(
+            SuggestionBar.slots(typed: false, suggestionCount: 0, englishCount: 3, paste: false, hint: false, clipboard: false),
+            [.englishToggle, .khmerToggle, .secondCandidate, .topCandidate, .quotedInput])
+        XCTAssertEqual(
+            SuggestionBar.slots(typed: false, suggestionCount: 0, englishCount: 0, paste: false, hint: true, clipboard: true),
+            [.englishToggle, .khmerToggle, .hint, .clipboard])
+        XCTAssertEqual(
+            SuggestionBar.slots(typed: false, suggestionCount: 0, englishCount: 0, paste: true, hint: true, clipboard: false),
+            [.englishToggle, .khmerToggle, .paste])
+        XCTAssertEqual(
+            SuggestionBar.slots(typed: false, suggestionCount: 0, englishCount: 0, paste: false, hint: false, clipboard: false),
+            [.englishToggle, .khmerToggle, .resting])
+        XCTAssertFalse(SuggestionBar.showsDivider(between: .khmerToggle, and: .hint))
+        XCTAssertFalse(SuggestionBar.showsDivider(between: .quotedInput, and: .count))
+        XCTAssertTrue(SuggestionBar.showsDivider(between: .secondCandidate, and: .topCandidate))
+        XCTAssertTrue(SuggestionBar.showsDivider(between: .topCandidate, and: .quotedInput))
+        XCTAssertEqual(SuggestionBar.dividerLength, 24)
     }
 
     func testSuggestionListScrollsOverThePhoneKeysAndNumbersRowsFromOne() {
