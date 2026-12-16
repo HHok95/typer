@@ -224,27 +224,41 @@ private struct Copy {
         done: "Done")
 }
 
-/// A try field whose keyboard is KeyboardViewController, in this process.
-/// The system keyboard and Settings are not involved. The controller writes through the text field's proxy.
-/// iOS 27 makes `inputViewController` get-only, so the field returns the controller from an override.
-private final class EmbeddedKeyboardFieldView: UITextField {
-    private let keyboard = KeyboardViewController()
-    override var inputViewController: UIInputViewController? { keyboard }
+/// Writes key output into a text field in this app. Used when the keyboard is shown on the page
+/// instead of as the system input view.
+final class FieldProxy: TextProxy {
+    weak var field: UITextField?
 
-    override func didMoveToWindow() {
-        super.didMoveToWindow()
-        guard window != nil else { return }
-        // The test also taps the field. Becoming first responder here shows the keyboard
-        // even when that tap lands on the card around the field.
-        DispatchQueue.main.async { [weak self] in self?.becomeFirstResponder() }
+    var documentContextBeforeInput: String? {
+        guard let field else { return nil }
+        let end = field.markedTextRange?.start ?? field.selectedTextRange?.start ?? field.endOfDocument
+        guard let range = field.textRange(from: field.beginningOfDocument, to: end) else { return "" }
+        return field.text(in: range)
     }
+
+    func setMarkedText(_ text: String, selectedRange: NSRange) {
+        field?.setMarkedText(text, selectedRange: selectedRange)
+    }
+
+    func unmarkText() { field?.unmarkText() }
+    func insertText(_ text: String) { field?.insertText(text) }
+    func deleteBackward() { field?.deleteBackward() }
 }
 
+/// Keeps one keyboard controller for the test launch. The proxy is attached before the view loads.
+private final class KeyboardHost {
+    let proxy = FieldProxy()
+    let keyboard = KeyboardViewController()
+    init() { keyboard.hostedProxy = proxy }
+}
+
+/// A try field whose keyboard is drawn on the page. An empty input view keeps the system keyboard away.
 private struct EmbeddedKeyboardField: UIViewRepresentable {
     @Binding var text: String
+    let proxy: FieldProxy
 
-    func makeUIView(context: Context) -> EmbeddedKeyboardFieldView {
-        let field = EmbeddedKeyboardFieldView()
+    func makeUIView(context: Context) -> UITextField {
+        let field = UITextField()
         field.font = .systemFont(ofSize: 20)
         field.textColor = .label
         field.tintColor = .label
@@ -253,11 +267,17 @@ private struct EmbeddedKeyboardField: UIViewRepresentable {
         field.spellCheckingType = .no
         field.smartQuotesType = .no
         field.smartDashesType = .no
+        let blank = UIView(frame: CGRect(x: 0, y: 0, width: 0, height: 0))
+        field.inputView = blank
+        field.inputAccessoryView = UIView(frame: .zero)
+        proxy.field = field
         field.addTarget(context.coordinator, action: #selector(Coordinator.changed(_:)), for: .editingChanged)
+        DispatchQueue.main.async { field.becomeFirstResponder() }
         return field
     }
 
-    func updateUIView(_ field: EmbeddedKeyboardFieldView, context: Context) {
+    func updateUIView(_ field: UITextField, context: Context) {
+        proxy.field = field
         // Leave the field alone while it is being typed into. A SwiftUI refresh would otherwise
         // put the stale binding back and wipe the word the keyboard just inserted.
         guard !field.isFirstResponder, field.text != text else { return }
@@ -273,10 +293,17 @@ private struct EmbeddedKeyboardField: UIViewRepresentable {
     }
 }
 
+private struct HostedKeyboard: UIViewControllerRepresentable {
+    let controller: KeyboardViewController
+    func makeUIViewController(context: Context) -> KeyboardViewController { controller }
+    func updateUIViewController(_ controller: KeyboardViewController, context: Context) {}
+}
+
 struct SetupView: View {
     @State private var text = ""
-    /// UI tests pass this so the try field hosts the keyboard in this process.
+    /// UI tests pass this so the keyboard is drawn under the try field, in this process.
     private var embedKeyboard: Bool { ProcessInfo.processInfo.arguments.contains("-embed-keyboard") }
+    @State private var host: KeyboardHost? = ProcessInfo.processInfo.arguments.contains("-embed-keyboard") ? KeyboardHost() : nil
     @FocusState private var typing: Bool
     @AppStorage("khmer", store: UserDefaults(suiteName: "group.com.hok.khmerswift")) private var khmer = true  // shared: the keyboard's tips follow it
     /// Shared with the Keyboard (settings only, same key as TyperCore's ClipSettings); on unless turned off.
@@ -492,8 +519,8 @@ struct SetupView: View {
                             .allowsHitTesting(false)
                             .accessibilityHidden(true)
                     }
-                    if embedKeyboard {
-                        EmbeddedKeyboardField(text: $text)
+                    if embedKeyboard, let host {
+                        EmbeddedKeyboardField(text: $text, proxy: host.proxy)
                             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                             .accessibilityLabel(copy.tryHere)
                     } else {
@@ -510,6 +537,10 @@ struct SetupView: View {
                 .padding(16)
                 .frame(maxWidth: .infinity, minHeight: 56, alignment: .topLeading)
                 .homeCard()
+                if embedKeyboard, let host {
+                    HostedKeyboard(controller: host.keyboard)
+                        .frame(height: 300)
+                }
                 Text(copy.tryHint)
                     .font(.system(size: 13))
                     .foregroundColor(Home.secondary)

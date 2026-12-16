@@ -2,7 +2,7 @@ import XCTest
 
 /// Types a Sing phrase, opens the candidate list, picks row 2, then deletes it.
 ///
-/// The app is launched with `-embed-keyboard`, so the try field hosts KeyboardViewController in the
+/// The app is launched with `-embed-keyboard`, so the keyboard is drawn under the try field in the
 /// companion process. The test does not open Settings and does not switch keyboards. It drives the
 /// keys through the labels the keyboard publishes, and it reads the result from the try field.
 /// Light and dark come from the KhmerSwift test plan (`APPEARANCE`).
@@ -25,8 +25,7 @@ final class KeyboardFlowTests: XCTestCase {
 
         let field = findField(app)
         field.tap()
-        let ready = identified(app, "keyboard-english")
-        XCTAssertTrue(ready.waitForExistence(timeout: 15), "the keyboard did not appear")
+        revealKeyboard(app)
         shot("khmer-keyboard")
 
         typePhrase(app)
@@ -51,6 +50,17 @@ final class KeyboardFlowTests: XCTestCase {
         delete(word, from: field, in: app)
         shot("deleted")
         XCTAssertFalse(fieldText(field).contains(word), "the field still had \(word): \(fieldText(field))")
+    }
+
+    /// The keyboard is on the page under the try field. Scroll until a key is on screen.
+    private func revealKeyboard(_ app: XCUIApplication) {
+        let shift = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "shift")).firstMatch
+        for _ in 0..<6 {
+            if shift.exists, shift.isHittable { return }
+            app.swipeUp()
+        }
+        let seen = app.descendants(matching: .any).allElementsBoundByIndex.prefix(40).map(\.label).filter { !$0.isEmpty }
+        XCTAssertTrue(shift.waitForExistence(timeout: 5), "the keyboard did not appear. visible: \(seen.joined(separator: " | "))")
     }
 
     /// A fresh field starts shifted. One shift tap turns that off, then the letters of "knhom tov".

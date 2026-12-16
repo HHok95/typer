@@ -131,6 +131,8 @@ final class KeyboardViewController: UIInputViewController {
     private var lastKeyboardType: UIKeyboardType?
     private static var sharedEngine: Engine?
     private static let engineQueue = Scheduler.background()  // the shared engine is not thread-safe: one queue for every controller
+    /// Set before the view loads. Keys then write here instead of the system document proxy.
+    var hostedProxy: TextProxy?
     private lazy var composer: Composer = {
         let userDir = Self.applicationSupportDirectory()?.path
         if userDir == nil { Logger(subsystem: "com.hok.khmerswift.keyboard", category: "engine").error("no Application Support dir, Learning disabled") }
@@ -140,7 +142,8 @@ final class KeyboardViewController: UIInputViewController {
         Self.sharedEngine = engine
         // load failure: an empty Suggester, the keyboard still types Latin
         let suggester: Suggester = engine.loaded ? engine : NoSuggestions()
-        let c = Composer(engine: suggester, proxy: ProxyAdapter { [unowned self] in textDocumentProxy }, scheduler: Self.engineQueue,
+        let proxy: TextProxy = hostedProxy ?? ProxyAdapter { [unowned self] in self.textDocumentProxy }
+        let c = Composer(engine: suggester, proxy: proxy, scheduler: Self.engineQueue,
                          layout: UserDefaults.standard.string(forKey: "layout").flatMap(Composer.Layout.init) ?? .sing)
         c.onSuggestions = { [unowned self] in  // results arrive after the key
             model.suggestions = composer.suggestions
@@ -293,7 +296,8 @@ final class KeyboardViewController: UIInputViewController {
     /// The hosting controller gets that concrete style so SwiftUI redraws without a reload.
     private func pushAppearance() {
         guard view.window != nil, let hosting else { return }
-        let keyboard = textDocumentProxy.keyboardAppearance ?? .default
+        // On the app page the keyboard follows the page. The system proxy is only present in the extension.
+        let keyboard: UIKeyboardAppearance = hostedProxy == nil ? (textDocumentProxy.keyboardAppearance ?? .default) : .default
         let style = KeyboardChrome.resolve(keyboard: keyboard, trait: traitCollection.userInterfaceStyle)
         let forced = keyboard == .dark || keyboard == .light
         let parent: UIUserInterfaceStyle = forced ? style : .unspecified
@@ -311,7 +315,8 @@ final class KeyboardViewController: UIInputViewController {
         view.isOpaque = !clear
         hosting?.view.backgroundColor = color
         hosting?.view.isOpaque = !clear
-        guard clear else { return }
+        // Drawn on the app page. Clearing ancestors would wipe the page behind the keyboard.
+        guard clear, hostedProxy == nil else { return }
         var ancestor = view.superview
         while let current = ancestor {
             current.backgroundColor = .clear
@@ -361,6 +366,15 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func traitsChanged() {
+        if hostedProxy != nil {
+            model.autoCap = .sentences
+            model.returnProminent = false
+            model.returnLabel = "return"
+            _ = composer.fieldTraitsChanged(secure: false, type: .text)
+            model.clipboardAllowed = false
+            wordsAllowed = false
+            return
+        }
         let t = textDocumentProxy
         let type: FieldType
         switch t.keyboardType {
@@ -619,9 +633,18 @@ final class KeyboardViewController: UIInputViewController {
 
     private func refresh(afterKey: Bool = false) {
         let english = composer.layout == .sing && composer.mode == "EN"
-        let automatic = textDocumentProxy.enablesReturnKeyAutomatically ?? false
-        let before = (english || automatic) ? textDocumentProxy.documentContextBeforeInput : nil
-        let after = automatic ? textDocumentProxy.documentContextAfterInput : nil
+        let before: String?
+        let after: String?
+        let automatic: Bool
+        if hostedProxy != nil {
+            automatic = false
+            before = english ? hostedProxy?.documentContextBeforeInput : nil
+            after = nil
+        } else {
+            automatic = textDocumentProxy.enablesReturnKeyAutomatically ?? false
+            before = (english || automatic) ? textDocumentProxy.documentContextBeforeInput : nil
+            after = automatic ? textDocumentProxy.documentContextAfterInput : nil
+        }
         model.englishWords = english && wordsAllowed ? Self.englishWords(before: before, lexicon: lexicon.map(\.documentText)) : []
         model.typed = composer.typed
         model.suggestions = composer.suggestions
