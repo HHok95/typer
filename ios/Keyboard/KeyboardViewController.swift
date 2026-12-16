@@ -330,6 +330,18 @@ final class KeyboardViewController: UIInputViewController {
             return
         }
         guard let action = touchLayer?.action(for: identifier) else { return }
+        // The candidate list is drawn over the keys. A tap on a row's centre lands on the key
+        // underneath (G is the centre of row 2), and that key was what the test ended up pressing.
+        if model.showAll, let frame = touchLayer?.frame(for: identifier) {
+            let y = frame.midY - model.metrics.strip
+            let list = SuggestionList(count: model.suggestions.count, offset: model.listOffset,
+                                      viewport: SuggestionList.viewport(metrics: model.metrics, keyboardHeight: model.height))
+            if let row = list.row(at: y) {
+                closeSuggestionList()
+                handle(composer.candidateTapped(row))
+                return
+            }
+        }
         fire(action)
     }
 

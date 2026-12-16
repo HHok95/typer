@@ -382,12 +382,16 @@ private final class KeyboardHostView: UIView {
             control.accessibilityIdentifier = item.identifier
             control.accessibilityLabel = item.label
             control.frame = controller.view.convert(item.frame, to: self)
-            control.onTap = { [weak self] in self?.controller.pageAccessTapped(item.identifier) }
+            let identifier = item.identifier
+            control.onTap = { [weak self] in self?.controller.pageAccessTapped(identifier) }
             control.isHidden = false
         }
         for (identifier, control) in access where !live.contains(identifier) {
             control.removeFromSuperview()
             access[identifier] = nil
+        }
+        for item in items {
+            if let control = access[item.identifier] { bringSubviewToFront(control) }
         }
         syncing = false
     }

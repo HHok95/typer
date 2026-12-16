@@ -95,6 +95,10 @@ final class TouchLayer: UIView {
         keys(bounds.width).first { keyIdentifier($0) == identifier }?.action
     }
 
+    func frame(for identifier: String) -> CGRect? {
+        keys(bounds.width).first { keyIdentifier($0) == identifier }?.rect
+    }
+
     private func keyItems() -> [(identifier: String, label: String, frame: CGRect)] {
         keys(bounds.width).compactMap { key in
             guard key.rect.width > 1, key.rect.height > 1 else { return nil }
