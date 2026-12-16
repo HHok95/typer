@@ -19,6 +19,23 @@ final class KeyboardShotTests: XCTestCase {
             att.name = (sample.live || typed.isEmpty) ? name : name + "-sample"
             att.lifetime = .keepAlways
             add(att)
+            if typed.isEmpty { assertBottomRow(image, style: style) }
+        }
+    }
+
+    /// The bottom row is 123, space, return. The point that used to be the emoji key is now the space bar.
+    private func assertBottomRow(_ image: UIImage, style: UIUserInterfaceStyle) {
+        let keys = KeyLayout.keys(width: 390, page: .letters, upper: true, globe: false)
+        let page = keys.first { $0.action == .page }!
+        let space = keys.first { $0.action == .space }!
+        let spot = CGPoint(x: page.rect.maxX + 20, y: space.rect.midY)
+        XCTAssertGreaterThan(space.rect.minX, page.rect.maxX)
+        XCTAssertLessThan(spot.x, space.rect.maxX)
+        let rgb = pixel(image, spot)
+        if style == .dark {
+            XCTAssertEqual(rgb.0, 61, accuracy: 8, "dark space was \(rgb)")
+        } else {
+            XCTAssertGreaterThan(rgb.0, 240, "light space was \(rgb)")
         }
     }
 
@@ -96,33 +113,6 @@ final class KeyboardShotTests: XCTestCase {
         XCTAssertGreaterThan(backKey.0, 240, "key after returning to light was \(backKey)")
     }
 
-    /// The section title sits fully below the search field, in both appearances.
-    func testEmojiHeaderIsFullyBelowTheSearchField() {
-        let light = emojiImage(style: .light)
-        let dark = emojiImage(style: .dark)
-        attach(light, "khmerswift-emoji-light")
-        attach(dark, "khmerswift-emoji-dark")
-
-        let searchBottom = 8 + EmojiSearchBar.fieldHeight
-        let gap = CGPoint(x: 195, y: searchBottom + EmojiPanel.belowSearch / 2)
-        let headerY = searchBottom + EmojiPanel.belowSearch + EmojiGridLayout.headerHeight / 2
-        let header = (x0: CGFloat(10), x1: CGFloat(160), y: headerY)
-        let lightGap = pixel(light, gap)
-        XCTAssertGreaterThan(lightGap.0, 200, "light gap was \(lightGap)")
-        XCTAssertLessThan(lightGap.0, 245, "light gap was the search field \(lightGap)")
-        XCTAssertLessThan(darkest(light, y: header.y, x0: header.x0, x1: header.x1), 180, "light header text was missing")
-
-        let darkGap = pixel(dark, gap)
-        XCTAssertLessThan(darkGap.0, 40, "dark gap was \(darkGap)")
-        XCTAssertGreaterThan(lightest(dark, y: header.y, x0: header.x0, x1: header.x1), 100, "dark header text was missing")
-    }
-
-    private func emojiImage(style: UIUserInterfaceStyle) -> UIImage {
-        let faces = Array(repeating: "😀", count: 24)
-        let section = EmojiSection(title: "Smileys & Emotion", symbol: "face.smiling", emoji: faces)
-        return render(style: style, typed: "", suggestions: [], emoji: [section]).image
-    }
-
     /// `.default` copies the window trait onto the hosting controller. It does not pass `.dark` as a keyboard appearance.
     private func applyDefaultAppearance(_ window: UIWindow, _ host: UIHostingController<KeyboardView>) {
         let style = KeyboardChrome.resolve(keyboard: .default, trait: window.traitCollection.userInterfaceStyle)
@@ -133,26 +123,6 @@ final class KeyboardShotTests: XCTestCase {
         RunLoop.current.run(until: Date().addingTimeInterval(0.05))
     }
 
-    private func darkest(_ image: UIImage, y: CGFloat, x0: CGFloat, x1: CGFloat) -> CGFloat {
-        var best: CGFloat = 255
-        var x = x0
-        while x <= x1 {
-            best = min(best, pixel(image, CGPoint(x: x, y: y)).0)
-            x += 4
-        }
-        return best
-    }
-
-    private func lightest(_ image: UIImage, y: CGFloat, x0: CGFloat, x1: CGFloat) -> CGFloat {
-        var best: CGFloat = 0
-        var x = x0
-        while x <= x1 {
-            best = max(best, pixel(image, CGPoint(x: x, y: y)).0)
-            x += 4
-        }
-        return best
-    }
-
     private func attach(_ image: UIImage, _ name: String) {
         let att = XCTAttachment(image: image)
         att.name = name
@@ -160,15 +130,11 @@ final class KeyboardShotTests: XCTestCase {
         add(att)
     }
 
-    private func render(style: UIUserInterfaceStyle, typed: String, suggestions: [String], emoji: [EmojiSection] = [], followTrait: Bool = false) -> (image: UIImage, window: UIWindow, host: UIHostingController<KeyboardView>) {
+    private func render(style: UIUserInterfaceStyle, typed: String, suggestions: [String], followTrait: Bool = false) -> (image: UIImage, window: UIWindow, host: UIHostingController<KeyboardView>) {
         let model = KeyboardModel()
         model.metrics = .phone
         model.typed = typed
         model.suggestions = suggestions
-        if !emoji.isEmpty {
-            model.showEmoji = true
-            model.emojiSections = emoji
-        }
         model.needsGlobe = false
         model.mode = "ខ"
         model.layout = .sing
@@ -187,15 +153,9 @@ final class KeyboardShotTests: XCTestCase {
             onKhmerScript: {},
             onClipboard: {},
             onPaste: {},
-            onEmoji: { _ in },
             onClip: { _ in },
             onClearClips: {},
-            onPinClip: { _ in },
-            onHold: { _ in },
-            onSearch: {},
-            onGlobe: {},
-            onLetters: {},
-            onDelete: {})
+            onPinClip: { _ in })
         let host = UIHostingController(rootView: root)
         let size = CGSize(width: 390, height: model.height)
         host.overrideUserInterfaceStyle = followTrait ? .unspecified : style

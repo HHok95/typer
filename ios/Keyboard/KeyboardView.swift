@@ -9,15 +9,9 @@ struct KeyboardView: View {
     let onKhmerScript: () -> Void
     let onClipboard: () -> Void
     let onPaste: () -> Void
-    let onEmoji: (String) -> Void
     let onClip: (String) -> Void
     let onClearClips: () -> Void
     let onPinClip: (Clip) -> Void
-    let onHold: (EmojiHold) -> Void
-    let onSearch: () -> Void
-    let onGlobe: () -> Void
-    let onLetters: () -> Void
-    let onDelete: () -> Void
 
     @Environment(\.colorScheme) private var scheme
     private var palette: KeyPalette { KeyPalette.resolve(scheme) }
@@ -33,38 +27,25 @@ struct KeyboardView: View {
         GeometryReader { geo in
             let width = geo.size.width
             ZStack(alignment: .topLeading) {
-                if model.showEmoji && !model.emojiSearching {
-                    EmojiPanel(sections: model.emojiSections, onPick: onEmoji, tones: model.emojiTones, display: model.emojiDisplay, onHold: onHold, onSearch: onSearch,
-                               globe: model.needsGlobe, onGlobe: onGlobe, onLetters: onLetters, onDelete: onDelete)
-                        .frame(height: model.height)
-                    if let p = model.panel { longPressPanel(p) }
-                } else {
-                    if model.emojiSearching {
-                        EmojiSearchBar(query: model.emojiQuery, results: model.emojiResults, onPick: onEmoji)
-                            .padding(.horizontal, model.metrics.side)
-                            .padding(.top, model.metrics.topClearance + 4)
-                    } else {
-                        suggestionBar
-                            .padding(.top, model.metrics.topClearance)
-                    }
-                    if model.showClipboard {
-                        clipboardPanel
-                            .padding(.horizontal, model.metrics.side)
-                            .offset(y: model.metrics.strip)
-                    }
-                    let keys = model.keys(width: width)
-                    ZStack(alignment: .topLeading) {
-                        ForEach(keys, id: \.action) { key in
-                            keyView(key)
-                                .frame(width: key.rect.width, height: key.rect.height)
-                                .offset(x: key.rect.minX, y: key.rect.minY)
-                        }
-                        ForEach(keys.filter { isPreviewed($0) }, id: \.action) { key in preview(key, width: width) }
-                        if let p = model.panel { longPressPanel(p) }
-                    }
-                    .id("\(model.layout)\(model.page)\(model.form)")
-                    .allowsHitTesting(false)
+                suggestionBar
+                    .padding(.top, model.metrics.topClearance)
+                if model.showClipboard {
+                    clipboardPanel
+                        .padding(.horizontal, model.metrics.side)
+                        .offset(y: model.metrics.strip)
                 }
+                let keys = model.keys(width: width)
+                ZStack(alignment: .topLeading) {
+                    ForEach(keys, id: \.action) { key in
+                        keyView(key)
+                            .frame(width: key.rect.width, height: key.rect.height)
+                            .offset(x: key.rect.minX, y: key.rect.minY)
+                    }
+                    ForEach(keys.filter { isPreviewed($0) }, id: \.action) { key in preview(key, width: width) }
+                    if let p = model.panel { longPressPanel(p) }
+                }
+                .id("\(model.layout)\(model.page)\(model.form)")
+                .allowsHitTesting(false)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .clipped()
@@ -101,7 +82,7 @@ struct KeyboardView: View {
     }
 
     private var pasteLabel: String? {
-        if model.showClipboard || model.emojiSearching { return nil }
+        if model.showClipboard { return nil }
         if let fresh = model.fresh { return fresh }
         if model.freshPending { return "Paste" }
         return nil
@@ -155,7 +136,7 @@ struct KeyboardView: View {
     }
 
     private var showClipboardButton: Bool {
-        model.clipboardAllowed && model.typed.isEmpty && model.englishWords.isEmpty && !model.emojiSearching
+        model.clipboardAllowed && model.typed.isEmpty && model.englishWords.isEmpty
     }
 
     private var barDivider: some View {
@@ -222,17 +203,13 @@ struct KeyboardView: View {
         case .symbols:
             return Look(text: model.page == .numbers ? "#+=" : "123", font: functionFont)
         case .page:
-            return Look(text: model.emojiSearching ? "ABC" : model.page == .letters ? "123" : "ABC", font: functionFont)
-        case .emoji:
-            return Look(image: "face.smiling", font: symbolFont)
+            return Look(text: model.page == .letters ? "123" : "ABC", font: functionFont)
         case .backspace:
             return Look(image: "delete.left", font: symbolFont)
         case .globe:
             return Look(image: "globe", font: symbolFont)
         case .space:
             return Look(role: .letter)
-        case .returnKey where model.emojiSearching:
-            return Look(text: "done", font: functionFont)
         case .returnKey where !model.returnProminent:
             return Look(image: "return.left", font: symbolFont)
         case .returnKey:
@@ -281,7 +258,6 @@ struct KeyboardView: View {
         case .char(let c): return c
         case .shift: return "shift"
         case .symbols, .page: return l.text ?? ""
-        case .emoji: return "emoji"
         case .backspace: return "delete"
         case .globe: return "Next keyboard"
         case .space: return model.tipKhmer ? "ដកឃ្លា" : "space"
@@ -346,11 +322,7 @@ struct KeyboardView: View {
     }
 
     @ViewBuilder private func optionText(_ label: String) -> some View {
-        if label.unicodeScalars.contains(where: { $0.properties.isEmojiPresentation }) {
-            Text(label).font(.system(size: EmojiCellView.drawSize)).scaleEffect(26 / EmojiCellView.drawSize)
-        } else {
-            Text(label).font(.system(size: label.count > 1 ? 12 : 26)).lineLimit(1).minimumScaleFactor(0.5)
-        }
+        Text(label).font(.system(size: label.count > 1 ? 12 : 26)).lineLimit(1).minimumScaleFactor(0.5)
     }
 
     // MARK: clipboard
@@ -496,27 +468,13 @@ enum KeyStyle {
     static let tray = dynamic(light: rgb(0xDF, 0xE0, 0xE6), dark: rgb(0x17, 0x17, 0x17))
     static let trayUI = UIColor { $0.userInterfaceStyle == .dark ? rgb(0x17, 0x17, 0x17) : rgb(0xDF, 0xE0, 0xE6) }
     static let letterFill = dynamic(light: .white, dark: rgb(0x3D, 0x3D, 0x3D))
-    static let functionFill = dynamic(light: .white, dark: rgb(0x3D, 0x3D, 0x3D))
     static let pressedLetter = dynamic(light: rgb(0xDF, 0xE0, 0xE6), dark: .systemGray2)
     static let shiftOnPressed = dynamic(light: rgb(0xDF, 0xE0, 0xE6), dark: rgb(0xD1, 0xD1, 0xD6))
-    static let pressedLetterUI = UIColor { $0.userInterfaceStyle == .dark ? .systemGray2 : rgb(0xDF, 0xE0, 0xE6) }
     static let label = Color(UIColor.label)
     static let secondary = Color(UIColor.secondaryLabel)
     static let divider = Color(UIColor.separator)
     static let returnBlue = Color(UIColor.systemBlue)
     static let returnPressed = dynamic(light: rgb(0x00, 0x63, 0xCC), dark: rgb(0x00, 0x6A, 0xD4))
-
-    /// Names the emoji panel and the clipboard list already use.
-    static var letterFg: Color { label }
-    static var sys: Color { secondary }
-    static var pressedUI: UIColor { pressedLetterUI }
-    static var function: KeyFill { KeyFill() }
-}
-
-/// `KeyStyle.function.background` / `.foreground`, so the emoji bar can keep its call sites.
-struct KeyFill {
-    var background: Color { KeyStyle.functionFill }
-    var foreground: Color { KeyStyle.label }
 }
 
 func rgb(_ r: Int, _ g: Int, _ b: Int) -> UIColor {

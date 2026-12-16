@@ -75,7 +75,7 @@ final class KeyLayoutTests: XCTestCase {
     func testKhmerLayoutHasFourRowsOfTwelveNoModeKeyAndFitsItsHeight() {
         let ks = KeyLayout.keys(width: w, page: .letters, upper: false, globe: true, khmer: true)
         let rows = Dictionary(grouping: ks.filter { $0.rect.minY >= KeyLayout.rowsTop }, by: \.rect.minY).sorted { $0.key < $1.key }
-        XCTAssertEqual(rows.map(\.value.count), [12, 12, 12, 12, 5])  // page, globe, emoji, space, return
+        XCTAssertEqual(rows.map(\.value.count), [12, 12, 12, 12, 4])  // page, globe, space, return
         XCTAssertEqual(rows[3].value.first?.action, .shift)
         XCTAssertEqual(rows[3].value.last?.action, .backspace)
         XCTAssertEqual(rows[0].value.map(\.action), KhmerKeys.base[0].map { .char($0) })
@@ -84,47 +84,47 @@ final class KeyLayoutTests: XCTestCase {
         XCTAssertGreaterThan(ks.map(\.rect.maxY).max()!, KeyLayout.height)
     }
 
-    func testBottomRowKeepsASmallEmojiKeyBeside123() {
+    func testBottomRowIs123SpaceAndReturn() {
         for khmer in [false, true] {
             for globe in [false, true] {
                 let ks = KeyLayout.keys(width: 375, page: .letters, upper: false, globe: globe, khmer: khmer)
                 let row = ks.filter { $0.rect.minY == ks.map(\.rect.minY).max()! }.sorted { $0.rect.minX < $1.rect.minX }
                 XCTAssertEqual(row.first?.action, .page)
-                let expected: [KeyAction] = globe ? [.page, .globe, .emoji, .space, .returnKey] : [.page, .emoji, .space, .returnKey]
+                let expected: [KeyAction] = globe ? [.page, .globe, .space, .returnKey] : [.page, .space, .returnKey]
                 XCTAssertEqual(row.map(\.action), expected)
                 for (a, b) in zip(row, row.dropFirst()) { XCTAssertLessThan(a.rect.maxX, b.rect.minX) }
                 XCTAssertGreaterThanOrEqual(row.first { $0.action == .space }!.rect.width, 100)
             }
         }
-        // 123 and emoji share the left block, so they match each other and are narrower than return.
+        // 123 keeps the width it had beside the emoji key. The space bar starts at the next gap.
         let wide = KeyLayout.keys(width: 390, page: .letters, upper: false, globe: false)
         let page = wide.filter { $0.action == .page }.max { $0.rect.minY < $1.rect.minY }!
-        let emoji = wide.filter { $0.action == .emoji }.max { $0.rect.minY < $1.rect.minY }!
+        let space = wide.filter { $0.action == .space }.max { $0.rect.minY < $1.rect.minY }!
         let ret = wide.filter { $0.action == .returnKey }.max { $0.rect.minY < $1.rect.minY }!
-        XCTAssertEqual(page.rect.width, emoji.rect.width, accuracy: 0.15)
         XCTAssertEqual(page.rect.width, 41.875, accuracy: 0.15)
         XCTAssertEqual(ret.rect.width, 89.75, accuracy: 0.15)
-        XCTAssertLessThan(emoji.rect.width, ret.rect.width)
-        XCTAssertLessThan(page.rect.maxX, emoji.rect.minX)
+        XCTAssertLessThan(page.rect.width, ret.rect.width)
+        XCTAssertEqual(space.rect.minX, page.rect.maxX + KeyMetrics.phone.gap, accuracy: 0.15)
+        XCTAssertGreaterThan(space.rect.width, 220)
         let proMax = KeyLayout.keys(width: 440, page: .letters, upper: false, globe: false, metrics: .phoneLarge)
         let pageMax = proMax.filter { $0.action == .page }.max { $0.rect.minY < $1.rect.minY }!
-        let emojiMax = proMax.filter { $0.action == .emoji }.max { $0.rect.minY < $1.rect.minY }!
+        let spaceMax = proMax.filter { $0.action == .space }.max { $0.rect.minY < $1.rect.minY }!
         let retMax = proMax.filter { $0.action == .returnKey }.max { $0.rect.minY < $1.rect.minY }!
-        XCTAssertEqual(pageMax.rect.width, emojiMax.rect.width, accuracy: 0.15)
-        XCTAssertLessThan(emojiMax.rect.width, retMax.rect.width)
+        XCTAssertLessThan(pageMax.rect.width, retMax.rect.width)
+        XCTAssertEqual(spaceMax.rect.minX, pageMax.rect.maxX + KeyMetrics.phoneLarge.gap, accuracy: 0.15)
         let land = KeyLayout.keys(width: 844, page: .letters, upper: false, globe: false, metrics: .phoneLandscape)
-        XCTAssertTrue(land.contains { $0.action == .emoji })
-        XCTAssertFalse(land.contains { $0.action == .globe })
+        let landRow = land.filter { $0.rect.minY == land.map(\.rect.minY).max()! }.sorted { $0.rect.minX < $1.rect.minX }
+        XCTAssertEqual(landRow.map(\.action), [.page, .space, .returnKey])
         let withGlobe = KeyLayout.keys(width: 844, page: .letters, upper: false, globe: true, metrics: .phoneLandscape)
-        XCTAssertTrue(withGlobe.contains { $0.action == .globe })
-        XCTAssertTrue(withGlobe.contains { $0.action == .emoji })
+        let globeRow = withGlobe.filter { $0.rect.minY == withGlobe.map(\.rect.minY).max()! }.sorted { $0.rect.minX < $1.rect.minX }
+        XCTAssertEqual(globeRow.map(\.action), [.page, .globe, .space, .returnKey])
     }
 
     func testKhmerShiftShowsTheShiftLayerInTheSameShape() {
         XCTAssertEqual(KhmerKeys.shift.map(\.count), KhmerKeys.base.map(\.count))
         let ks = KeyLayout.keys(width: w, page: .letters, upper: true, globe: true, khmer: true)
         let rows = Dictionary(grouping: ks, by: \.rect.minY).sorted { $0.key < $1.key }
-        XCTAssertEqual(rows.map(\.value.count), [12, 12, 12, 12, 5])
+        XCTAssertEqual(rows.map(\.value.count), [12, 12, 12, 12, 4])
         for i in 0..<4 {
             let chars = rows[i].value.map(\.action).filter { $0 != .shift && $0 != .backspace }
             XCTAssertEqual(chars, KhmerKeys.shift[i].map { .char($0) })
