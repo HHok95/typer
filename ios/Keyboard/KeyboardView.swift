@@ -73,10 +73,11 @@ struct KeyboardView: View {
         let quoted = "\u{201C}\(model.typed)\u{201D}"
         let top = model.suggestions.first ?? ""
         let second = model.suggestions.count > 1 ? model.suggestions[1] : ""
-        let chip = textWidth("\(model.suggestions.count)", size: 17) + 4 + 12 + SuggestionBar.cellPadding * 2
-        let quotedW = textWidth(quoted, size: 17)
-        let topW = textWidth(top, size: 17)
-        let secondW = textWidth(second, size: 17)
+        let size = SuggestionBar.candidatePointSize
+        let chip = textWidth("\(model.suggestions.count)", size: size) + 4 + 12 + SuggestionBar.cellPadding * 2
+        let quotedW = textWidth(quoted, size: size)
+        let topW = textWidth(top, size: size)
+        let secondW = textWidth(second, size: size)
         let pieces = SuggestionBar.slots(
             typed: !model.typed.isEmpty,
             suggestionCount: model.suggestions.count,
@@ -116,6 +117,7 @@ struct KeyboardView: View {
         if let width {
             slotBody(slot)
                 .frame(width: width, height: model.metrics.barHeight + model.metrics.barGap, alignment: .center)
+                .layoutPriority(slot == .topCandidate ? 1 : 0)
                 .clipped()
         } else {
             slotBody(slot)
@@ -135,10 +137,9 @@ struct KeyboardView: View {
             HStack(spacing: 0) {
                 Spacer(minLength: SuggestionBar.cellPadding)
                 Text(item.text)
-                    .font(.system(size: 17))
+                    .font(.system(size: SuggestionBar.candidatePointSize))
                     .foregroundColor(palette.label)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.5)
                     .multilineTextAlignment(.center)
                 Spacer(minLength: SuggestionBar.cellPadding)
             }
@@ -148,7 +149,7 @@ struct KeyboardView: View {
         case .secondCandidate, .quotedInput:
             let item = candidateItem(slot)
             Text(item.text)
-                .font(.system(size: 17))
+                .font(.system(size: SuggestionBar.candidatePointSize))
                 .foregroundColor(palette.label)
                 .lineLimit(1)
                 .truncationMode(slot == .quotedInput ? .middle : .tail)

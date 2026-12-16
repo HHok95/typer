@@ -104,7 +104,7 @@ public enum BarSlot: Equatable, Hashable {
     case khmerToggle
     /// The second Khmer candidate. Dropped when the bar is tight.
     case secondCandidate
-    /// The top Khmer candidate. It sits in the middle cell and is not truncated.
+    /// The top Khmer candidate. It stays at 17 pt and is not truncated.
     case topCandidate
     /// The typed Latin, in quotes. The middle truncates when the cell is short.
     case quotedInput
@@ -136,6 +136,8 @@ public enum SuggestionBar {
     public static let chipMinHeight: CGFloat = 44
     /// Space between a cell's text and the rule on each side.
     public static let cellPadding: CGFloat = 12
+    /// Candidates stay this size. The quoted text truncates instead of the top candidate shrinking.
+    public static let candidatePointSize: CGFloat = 17
 
     /// Idle, the typing order, or the open-list order.
     /// Pass `barWidth` while a word has candidates. The default width fits every typing cell.
@@ -164,8 +166,8 @@ public enum SuggestionBar {
 
     /// Chip, then the quoted text, the top candidate, and the second candidate when the top fits its cell.
     /// The chip is never narrower than `chipMinWidth`. If the top text is wider than the padded third,
-    /// at any bar width, the second cell drops. The quote and the top keep those equal thirds, so the
-    /// top stays in the middle cell instead of sliding to the trailing edge.
+    /// at any bar width, the second cell drops. The top cell then keeps the full 17 pt text, and the
+    /// quoted cell takes what is left, so the quote truncates before the top candidate does.
     public static func typingFrames(barWidth: CGFloat, chip: CGFloat, quoted: CGFloat, top: CGFloat,
                                     second: CGFloat, divider: CGFloat, hasSecond: Bool) -> [SlotFrame] {
         _ = quoted
@@ -180,10 +182,12 @@ public enum SuggestionBar {
                 SlotFrame(slot: .secondCandidate, width: rest - third - third),
             ]
         }
+        let rest = max(0, barWidth - chipW - 2 * divider)
+        let topW = min(top + cellPadding * 2, rest)
         return [
             SlotFrame(slot: .count, width: chipW),
-            SlotFrame(slot: .quotedInput, width: third),
-            SlotFrame(slot: .topCandidate, width: third),
+            SlotFrame(slot: .quotedInput, width: max(0, rest - topW)),
+            SlotFrame(slot: .topCandidate, width: topW),
         ]
     }
 

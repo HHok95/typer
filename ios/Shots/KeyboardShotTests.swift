@@ -50,6 +50,7 @@ final class KeyboardShotTests: XCTestCase {
             attach(open, name + "-suggestion-list")
             assertCountButton(at393, style: style)
             assertCountButton(at375, style: style)
+            assertTopCandidateStaysFullSize(at375, word: tight[0], style: style)
             assertListIsACard(open, style: style, width: 393)
         }
     }
@@ -68,6 +69,47 @@ final class KeyboardShotTests: XCTestCase {
             return rgb.0 < 40
         }
         XCTAssertTrue(glyph, "the count number was not drawn on the left of the bar")
+    }
+
+    /// The long top candidate stays at 17 pt. A scaled word is much narrower than the measured text.
+    private func assertTopCandidateStaysFullSize(_ image: UIImage, word: String, style: UIUserInterfaceStyle) {
+        let font = UIFont.systemFont(ofSize: SuggestionBar.candidatePointSize)
+        let full = ceil((word as NSString).size(withAttributes: [.font: font]).width)
+        let ink = rightmostGlyphRun(image, style: style)
+        XCTAssertGreaterThanOrEqual(ink, full * 0.85, "top candidate ink \(ink) is below the 17 pt width \(full)")
+    }
+
+    /// Width, in points, of the rightmost run of suggestion-bar glyphs. Gaps of 8 pt or less stay one run.
+    private func rightmostGlyphRun(_ image: UIImage, style: UIUserInterfaceStyle) -> CGFloat {
+        let width = Int(image.size.width)
+        let ys: [CGFloat] = [18, 22, 26, 30, 34]
+        var hit = Array(repeating: false, count: width)
+        for x in 0..<width {
+            for y in ys {
+                let rgb = pixel(image, CGPoint(x: CGFloat(x), y: y))
+                let glyph = style == .dark ? rgb.0 > 200 : rgb.0 < 40
+                if glyph {
+                    hit[x] = true
+                    break
+                }
+            }
+        }
+        var runs: [(Int, Int)] = []
+        var start: Int?
+        var last: Int?
+        for x in 0..<width {
+            if hit[x] {
+                if start == nil { start = x }
+                last = x
+            } else if let s = start, let end = last, x - end > 8 {
+                runs.append((s, end))
+                start = nil
+                last = nil
+            }
+        }
+        if let s = start, let end = last { runs.append((s, end)) }
+        guard let run = runs.last else { return 0 }
+        return CGFloat(run.1 - run.0 + 1)
     }
 
     /// The open list is a card on the left. The key gap on the right stays the tray.

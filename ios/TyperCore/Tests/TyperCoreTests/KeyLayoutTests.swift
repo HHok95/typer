@@ -1,3 +1,4 @@
+import CoreText
 import XCTest
 
 @testable import TyperCore
@@ -453,20 +454,17 @@ extension KeyLayoutTests {
                                 barWidth: 393, chip: 48, quoted: 40, top: 100, second: 40, divider: 1),
             [.count, .quotedInput, .topCandidate])
 
-        let narrowThird = SuggestionBar.textCell(barWidth: 375, chipW: SuggestionBar.chipMinWidth, divider: 1, textCount: 3)
         let narrow = SuggestionBar.typingFrames(barWidth: 375, chip: 40, quoted: 80, top: 100, second: 60, divider: 1, hasSecond: true)
         XCTAssertEqual(narrow.map(\.slot), [.count, .quotedInput, .topCandidate])
-        XCTAssertEqual(narrow[1].width, narrowThird, accuracy: 0.01)
-        XCTAssertEqual(narrow[2].width, narrowThird, accuracy: 0.01)
-        let topStart = narrow[0].width + 1 + narrow[1].width + 1
-        let topMid = topStart + narrow[2].width / 2
-        XCTAssertEqual(topMid, SuggestionBar.chipMinWidth + 2 + narrowThird * 1.5, accuracy: 0.01)
-        XCTAssertLessThan(topStart + narrow[2].width, 375 - narrowThird * 0.5)
+        XCTAssertEqual(narrow[2].width, 100 + SuggestionBar.cellPadding * 2, accuracy: 0.01)
+        XCTAssertGreaterThanOrEqual(SuggestionBar.contentWidth(narrow[2].width), 100)
+        let leftover = 375 - SuggestionBar.chipMinWidth - 2
+        XCTAssertEqual(narrow[1].width, leftover - narrow[2].width, accuracy: 0.01, "the quote takes what the full-size top leaves")
 
         let capped = SuggestionBar.typingFrames(barWidth: 393, chip: 48, quoted: 40, top: 400, second: 40, divider: 1, hasSecond: true)
         XCTAssertEqual(capped.map(\.slot), [.count, .quotedInput, .topCandidate])
-        XCTAssertEqual(capped[1].width, third, accuracy: 0.01)
-        XCTAssertEqual(capped[2].width, third, accuracy: 0.01)
+        XCTAssertEqual(capped[1].width, 0, accuracy: 0.01, "a word wider than the bar takes the leftover, and the quote is what remains")
+        XCTAssertGreaterThan(capped[2].width, capped[1].width)
 
         XCTAssertEqual(
             SuggestionBar.slots(typed: true, suggestionCount: 9, paste: false, hint: false, clipboard: false,
@@ -487,6 +485,29 @@ extension KeyLayoutTests {
         XCTAssertEqual(SuggestionBar.cellPadding, 12, accuracy: 0.01)
         XCTAssertGreaterThanOrEqual(SuggestionBar.chipMinWidth, 48)
         XCTAssertGreaterThanOrEqual(SuggestionBar.chipMinHeight, 44)
+    }
+
+    /// ខ្ញុំទៅផ្ទះវិញហើយ stays at 17 pt on a 375 pt bar. The cell is at least that wide, so the word is not scaled or truncated.
+    func testTopCandidateKeeps17ptAt375() {
+        let word = "ខ្ញុំទៅផ្ទះវិញហើយ"
+        let top = systemTextWidth(word, size: SuggestionBar.candidatePointSize)
+        let third = SuggestionBar.textCell(barWidth: 375, chipW: SuggestionBar.chipMinWidth, divider: 1, textCount: 3)
+        XCTAssertEqual(SuggestionBar.candidatePointSize, 17)
+        XCTAssertGreaterThan(top, SuggestionBar.contentWidth(third), "the 17 pt word is wider than an equal cell")
+        let frames = SuggestionBar.typingFrames(
+            barWidth: 375, chip: 48, quoted: 500, top: top, second: 40, divider: 1, hasSecond: true)
+        XCTAssertEqual(frames.map(\.slot), [.count, .quotedInput, .topCandidate])
+        let quote = frames[1]
+        let cell = frames[2]
+        XCTAssertGreaterThanOrEqual(SuggestionBar.contentWidth(cell.width), top)
+        XCTAssertEqual(cell.width, top + SuggestionBar.cellPadding * 2, accuracy: 0.01)
+        XCTAssertLessThan(SuggestionBar.contentWidth(quote.width), 500, "the quoted text is the cell that truncates")
+    }
+
+    private func systemTextWidth(_ text: String, size: CGFloat) -> CGFloat {
+        let font = CTFontCreateUIFontForLanguage(.system, size, nil)
+        let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [.font: font]))
+        return ceil(CTLineGetTypographicBounds(line, nil, nil, nil))
     }
 
     func testSuggestionListScrollsOverThePhoneKeysAndNumbersRowsFromOne() {
