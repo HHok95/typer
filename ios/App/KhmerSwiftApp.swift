@@ -5,7 +5,11 @@ import UIKit
 struct KhmerSwiftApp: App {
     init() {
         // UI tests open the home screen directly. The flag is the onboarded default.
-        if ProcessInfo.processInfo.arguments.contains("-onboarded") {
+        // A keyboard-flow test may have stored onboarded, so the tour test clears it.
+        let args = ProcessInfo.processInfo.arguments
+        if args.contains("-show-onboarding") {
+            UserDefaults.standard.set(false, forKey: "onboarded")
+        } else if args.contains("-onboarded") {
             UserDefaults.standard.set(true, forKey: "onboarded")
         }
     }
@@ -510,7 +514,7 @@ struct SetupView: View {
         .sheet(item: $sheet) { which in
             Group {
                 switch which {
-                case .features: FeatureCarousel(copy: copy, lineGap: lineGap) { sheet = nil }
+                case .features: FeatureCarousel(copy: copy, lineGap: lineGap, tipsKhmer: khmer) { sheet = nil }
                 case .setup: ScrollView { SetupSteps(copy: copy, lineGap: lineGap).padding(.vertical, 24) }
                 }
             }
@@ -843,7 +847,7 @@ private struct RootView: View {
     }
 }
 
-/// Eight pages: welcome, add the keyboard, five one-feature pages, try it. iOS can't tell if the keyboard is enabled, so nothing is detected.
+/// Seven pages: welcome, four feature pages, setup, then try. iOS can't tell if the keyboard is enabled, so nothing is detected.
 private struct OnboardingView: View {
     let done: () -> Void
     @State private var page = 0
@@ -851,8 +855,7 @@ private struct OnboardingView: View {
     @FocusState private var typing: Bool
     @AppStorage("khmer", store: UserDefaults(suiteName: "group.com.hok.khmerswift")) private var khmer = true  // shared: the keyboard's tips follow it
     private var lineGap: CGFloat { khmer ? 7 : 2 }
-    private var last: Int { tour.count + 2 }  // welcome, the tour, setup, then try
-    private let tour = tourShots
+    private var last: Int { TourScene.allCases.count + 2 }  // welcome, the tour, setup, then try
 
     var body: some View {
         let copy = khmer ? Copy.khmer : Copy.english
@@ -860,12 +863,12 @@ private struct OnboardingView: View {
             HStack { Spacer(); LanguageSwitch() }.padding(.horizontal, 20).padding(.top, 12)
             TabView(selection: $page) {
                 welcome(copy).tag(0)
-                ForEach(Array(tour.enumerated()), id: \.offset) { i, item in
-                    FeaturePage(image: item.image, ring: item.ring, title: copy.tour[i].title, detail: copy.tour[i].detail,
-                                lineGap: lineGap, typed: i == 0 ? "knhom tov" : nil)
+                ForEach(Array(TourScene.allCases.enumerated()), id: \.offset) { i, scene in
+                    FeaturePage(scene: scene, title: copy.tour[i].title, detail: copy.tour[i].detail,
+                                lineGap: lineGap, tipsKhmer: khmer)
                         .tag(i + 1)
                 }
-                addKeyboard(copy).tag(tour.count + 1)  // after the features: seen what it does, then set it up, then try it
+                addKeyboard(copy).tag(TourScene.allCases.count + 1)  // after the features: seen what it does, then set it up, then try it
                 tryPage(copy).tag(last)
             }
             .tabViewStyle(.page(indexDisplayMode: .always))
@@ -880,6 +883,7 @@ private struct OnboardingView: View {
                     .swissButton()
             }
             .buttonStyle(.plain)
+            .accessibilityIdentifier("onboarding-next")
             .padding(.horizontal, 20).padding(.bottom, 24)
         }
         .background(Color.page.ignoresSafeArea())
@@ -891,6 +895,7 @@ private struct OnboardingView: View {
             Spacer()
             BrandIcon(side: 88, border: .sep)
             Text(copy.welcome).font(.system(size: 17, weight: .semibold)).foregroundColor(.muted)
+                .accessibilityIdentifier("onboarding-welcome")
             BrandHeading(motto: copy.tagline, mottoSize: 22)
                 .foregroundColor(.ink)
                 .lineSpacing(lineGap)
@@ -909,12 +914,13 @@ private struct OnboardingView: View {
     }
 
     private func addKeyboard(_ copy: Copy) -> some View {
-        ScrollView { SetupSteps(copy: copy, lineGap: lineGap).padding(.vertical, 16).padding(.bottom, 30) }
+        ScrollView { SetupSteps(copy: copy, lineGap: lineGap, titleID: "onboarding-setup").padding(.vertical, 16).padding(.bottom, 30) }
     }
 
     private func tryPage(_ copy: Copy) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             Text(copy.tryTitle).font(.system(size: 28, weight: .bold))
+                .accessibilityIdentifier("onboarding-try")
             Text(copy.tryDetail).font(.system(size: 15)).foregroundColor(.muted).lineSpacing(lineGap)
             TextField(copy.tryHere, text: $text, axis: .vertical)
                 .font(.system(size: 20)).lineLimit(2...5)
@@ -933,49 +939,184 @@ private struct OnboardingView: View {
     }
 }
 
-/// One feature: title, a line or two, and the keyboard screenshot as a card with a pulsing ring on what to look at.
-private struct ShotBounds: PreferenceKey {
-    static var defaultValue: Anchor<CGRect>?
-    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) { value = value ?? nextValue() }
+/// Tour pages, in the same order as `Copy.tour`: type, suggestions, Khmer letters, English.
+private enum TourScene: CaseIterable {
+    case type, suggestions, layout, english
+
+    /// The control the pulsing ring sits on. These are the marks KeyboardView reports.
+    var mark: String {
+        switch self {
+        case .type: return KeyboardMarkKey.top
+        case .suggestions: return KeyboardMarkKey.list
+        case .layout: return KeyboardMarkKey.khmer
+        case .english: return KeyboardMarkKey.english
+        }
+    }
+
+    var pageID: String {
+        switch self {
+        case .type: return "onboarding-type"
+        case .suggestions: return "onboarding-suggestions"
+        case .layout: return "onboarding-layout"
+        case .english: return "onboarding-english"
+        }
+    }
+
+    fileprivate func apply(to model: KeyboardModel, tipsKhmer: Bool) {
+        model.needsGlobe = false
+        model.page = .letters
+        model.form = .text
+        model.returnLabel = "return"
+        model.returnEnabled = true
+        model.showClipboard = false
+        model.englishWords = []
+        switch self {
+        case .type, .suggestions:
+            model.layout = .sing
+            model.mode = "ខ"
+            model.typed = TourWords.phrase
+            model.suggestions = TourWords.words
+            model.showAll = self == .suggestions
+            model.shift = .off
+            model.canToggle = false
+            model.canSwitch = false
+            model.hint = nil
+            model.clipboardAllowed = false
+        case .layout:
+            model.layout = .khmer
+            model.mode = "ខ"
+            model.typed = ""
+            model.suggestions = []
+            model.showAll = false
+            model.shift = .off  // the Khmer layout does not auto-cap
+            model.canToggle = true
+            model.canSwitch = true
+            model.hint = BarHint.text(khmer: tipsKhmer)
+            model.clipboardAllowed = true
+        case .english:
+            model.layout = .sing
+            model.mode = "ខ"
+            model.typed = ""
+            model.suggestions = []
+            model.showAll = false
+            model.shift = .once  // an empty sentence field is shifted, like the system keyboard
+            model.canToggle = true
+            model.canSwitch = true
+            model.hint = BarHint.text(khmer: tipsKhmer)
+            model.clipboardAllowed = true
+        }
+    }
 }
 
+/// Candidates for the tour's "knhom tov" pages. The engine's list when the data is in the bundle.
+private enum TourWords {
+    static let phrase = "knhom tov"
+    static let fallback = ["ខ្ញុំទៅ", "ខ្ញុំទៅង", "ខ្ញុំទៅរ", "ខ្ញុំទៅស", "ខ្ញុំទៅល", "ខ្ញុំទៅវ", "ខ្ញុំទៅព", "ខ្ញុំទៅម", "ខ្ញុំទៅយ"]
+
+    static let words: [String] = {
+        let dir = (Bundle.main.resourcePath ?? "") + "/data"
+        guard FileManager.default.fileExists(atPath: dir + "/lexicon.tsv") else { return fallback }
+        let engine = Engine(dataDir: dir, userDir: nil)
+        guard engine.loaded else { return fallback }
+        let found = engine.suggest(phrase, 9)
+        // A long top candidate drops the second cell. The tour shows both, so use the sample.
+        return keepsSecond(found) ? found : fallback
+    }()
+
+    /// True when a 320 pt bar, narrower than the tour card, still has a second-candidate cell.
+    private static func keepsSecond(_ words: [String]) -> Bool {
+        guard words.count > 1 else { return false }
+        let size = SuggestionBar.candidatePointSize
+        func width(_ text: String) -> CGFloat {
+            ceil((text as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: size)]).width)
+        }
+        let chip = width("\(words.count)") + 4 + 12 + SuggestionBar.cellPadding * 2
+        let frames = SuggestionBar.typingFrames(
+            barWidth: 320, chip: chip, quoted: width("\u{201C}\(phrase)\u{201D}"),
+            top: width(words[0]), second: width(words[1]), divider: 1, hasSecond: true)
+        return frames.contains { $0.slot == .secondCandidate }
+    }
+}
+
+/// KeyboardView, in the state this tour page describes. The ring reads the view's own marks.
+private struct TourKeyboard: View {
+    let scene: TourScene
+    @StateObject private var model: KeyboardModel
+    @Environment(\.verticalSizeClass) private var vSize
+
+    init(scene: TourScene, tipsKhmer: Bool) {
+        self.scene = scene
+        let model = KeyboardModel()
+        let screen = UIScreen.main.bounds.size
+        let pad = UIDevice.current.userInterfaceIdiom == .pad
+        model.metrics = KeyMetrics.resolve(width: min(screen.width, screen.height), screen: screen, pad: pad, compact: false)
+        scene.apply(to: model, tipsKhmer: tipsKhmer)
+        _model = StateObject(wrappedValue: model)
+    }
+
+    var body: some View {
+        KeyboardView(
+            model: model,
+            onCandidate: { _ in },
+            onLatin: {},
+            onEnglishWord: { _ in },
+            onEnglish: {},
+            onKhmerScript: {},
+            onClipboard: {},
+            onPaste: {},
+            onClip: { _ in },
+            onClearClips: {},
+            onPinClip: { _ in })
+            .frame(height: model.height)
+            .frame(maxWidth: .infinity)
+            .clipped()
+            .background {
+                GeometryReader { geo in
+                    Color(uiColor: KeyStyle.trayUI)
+                        .onAppear { fit(geo.size.width) }
+                        .onChange(of: geo.size.width) { _, width in fit(width) }
+                }
+            }
+            .allowsHitTesting(false)  // the page swipe and Next stay in charge
+    }
+
+    /// Same metrics the keyboard controller picks for this screen, at the card's width.
+    private func fit(_ width: CGFloat) {
+        guard width > 1 else { return }
+        let screen = UIScreen.main.bounds.size
+        let pad = UIDevice.current.userInterfaceIdiom == .pad
+        let compact = !pad && vSize == .compact
+        let next = KeyMetrics.resolve(width: width, screen: screen, pad: pad, compact: compact)
+        if model.metrics != next { model.metrics = next }
+    }
+}
+
+/// One feature: title, a line or two, and the live keyboard with a pulsing ring on what to look at.
 private struct FeaturePage: View {
-    let image: String
-    let ring: CGRect
+    let scene: TourScene
     let title: String
     let detail: String
     let lineGap: CGFloat
-    var typed: String? = nil
+    let tipsKhmer: Bool
     @State private var pulse = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text(title).font(.system(size: 28, weight: .bold))
+                .accessibilityIdentifier(scene.pageID)
             Text(detail).font(.system(size: 17)).foregroundColor(.muted).lineSpacing(lineGap)
-            VStack(spacing: 0) {
-                if let typed {  // the field above the keyboard: what was typed, marked as it is while composing
-                    HStack(spacing: 1) {
-                        Text(typed).font(.system(size: 17)).foregroundColor(.white).underline()
-                        Rectangle().fill(Color(red: 0xF5 / 255, green: 0xF5 / 255, blue: 0xF5 / 255)).frame(width: 2, height: 22)
-                        Spacer()
+            TourKeyboard(scene: scene, tipsKhmer: tipsKhmer)
+                .id(tipsKhmer)
+                .background(Color(uiColor: KeyStyle.trayUI))
+                .clipShape(RoundedRectangle(cornerRadius: Swiss.card, style: .circular))
+                .overlay(RoundedRectangle(cornerRadius: Swiss.card, style: .circular).strokeBorder(Color.sep, lineWidth: Swiss.hairline))
+                .overlayPreferenceValue(KeyboardMark.self) { marks in  // after the clip, so the pulsing ring is never cut
+                    GeometryReader { g in
+                        if let anchor = marks[scene.mark] { ringView(g[anchor]) }
                     }
-                    .padding(.horizontal, 14).frame(height: 44)
-                    .background(RoundedRectangle(cornerRadius: Swiss.card, style: .circular).fill(Color(red: 0x0D / 255, green: 0x0D / 255, blue: 0x0D / 255)))
-                    .padding([.horizontal, .top], 10)
                 }
-                Image(image).resizable().aspectRatio(1179.0 / 770.0, contentMode: .fit)
-                    .anchorPreference(key: ShotBounds.self, value: .bounds) { $0 }
-                    .padding(.vertical, 6)
-            }
-            // the keyboard's own grey round the shot: the rounded corners cut that, never the edge keys
-            .background(Color(red: 0x0D / 255, green: 0x0D / 255, blue: 0x0D / 255))
-            .clipShape(RoundedRectangle(cornerRadius: Swiss.card, style: .circular))
-            .overlay(RoundedRectangle(cornerRadius: Swiss.card, style: .circular).strokeBorder(Color.sep, lineWidth: Swiss.hairline))
-            .overlayPreferenceValue(ShotBounds.self) { anchor in  // after the clip, so the pulsing ring is never cut
-                GeometryReader { g in if let anchor { ringView(g[anchor]) } }
-            }
-            .padding(.top, 10)
+                .padding(.top, 10)
             Spacer()
         }
         .padding(.horizontal, 20).padding(.top, 16).frame(maxWidth: .infinity, alignment: .leading)
@@ -985,9 +1126,8 @@ private struct FeaturePage: View {
         }
     }
 
-    private func ringView(_ shot: CGRect) -> some View {
-        let r = CGRect(x: shot.minX + ring.minX * shot.width, y: shot.minY + ring.minY * shot.height,
-                       width: ring.width * shot.width, height: ring.height * shot.height).insetBy(dx: -4, dy: -4)
+    private func ringView(_ rect: CGRect) -> some View {
+        let r = rect.insetBy(dx: -4, dy: -4)
         return RoundedRectangle(cornerRadius: 3.5, style: .circular)
             .stroke(Color.accent, lineWidth: 2)
             .frame(width: r.width, height: r.height)
@@ -996,14 +1136,6 @@ private struct FeaturePage: View {
             .accessibilityHidden(true)
     }
 }
-
-/// Keyboard screenshot and the ring around what to look at (x, y, w, h as fractions of the image), per feature.
-private let tourShots: [(image: String, ring: CGRect)] = [
-    ("onboard-type", CGRect(x: 0.015, y: 0.045, width: 0.675, height: 0.14)),
-    ("onboard-suggestions", CGRect(x: 0.705, y: 0.045, width: 0.132, height: 0.14)),
-    ("onboard-layout", CGRect(x: 0.852, y: 0.045, width: 0.132, height: 0.14)),
-    ("onboard-english", CGRect(x: 0.249, y: 0.814, width: 0.091, height: 0.166)),
-]
 
 private enum HomeSheet: Identifiable {
     case features, setup
@@ -1014,24 +1146,25 @@ private enum HomeSheet: Identifiable {
 private struct FeatureCarousel: View {
     let copy: Copy
     let lineGap: CGFloat
+    let tipsKhmer: Bool
     let close: () -> Void
     @State private var page = 0
 
     var body: some View {
         VStack(spacing: 0) {
             TabView(selection: $page) {
-                ForEach(Array(tourShots.enumerated()), id: \.offset) { i, item in
-                    FeaturePage(image: item.image, ring: item.ring, title: copy.tour[i].title, detail: copy.tour[i].detail,
-                                lineGap: lineGap, typed: i == 0 ? "knhom tov" : nil)
+                ForEach(Array(TourScene.allCases.enumerated()), id: \.offset) { i, scene in
+                    FeaturePage(scene: scene, title: copy.tour[i].title, detail: copy.tour[i].detail,
+                                lineGap: lineGap, tipsKhmer: tipsKhmer)
                         .padding(.bottom, 36)  // room for the page dots
                         .tag(i)
                 }
             }
             .tabViewStyle(.page(indexDisplayMode: .always))
             Button {
-                if page < tourShots.count - 1 { withAnimation { page += 1 } } else { close() }
+                if page < TourScene.allCases.count - 1 { withAnimation { page += 1 } } else { close() }
             } label: {
-                Text(page < tourShots.count - 1 ? copy.next : copy.done).font(.system(size: 18, weight: .bold))
+                Text(page < TourScene.allCases.count - 1 ? copy.next : copy.done).font(.system(size: 18, weight: .bold))
                     .swissButton()
             }
             .buttonStyle(.plain)
@@ -1048,9 +1181,11 @@ private struct FeatureCarousel: View {
 private struct SetupSteps: View {
     let copy: Copy
     let lineGap: CGFloat
+    var titleID: String? = nil
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text(copy.addKeyboard).font(.system(size: 28, weight: .bold)).padding(.bottom, 4)
+                .accessibilityIdentifier(titleID ?? "setup-title")
             ForEach(Array(copy.steps.enumerated()), id: \.offset) { i, step in
                 HStack(alignment: .top, spacing: 14) {
                     Text("\(i + 1)").font(.system(size: 17, weight: .bold)).foregroundColor(.accentFg)
