@@ -53,7 +53,7 @@ fun FeatureDemo(index: Int) {
                 Arrow("\u2191")
             }
             3 -> {
-                DemoChip("ខ្ញុំទៅសាលារៀន", Modifier.weight(1f), top = true)
+                DemoChip("ញ៉ាំបាយនៅ", Modifier.weight(1f), top = true)
                 DemoChip("abc")
                 DemoChip("5 ▾")
             }
@@ -93,8 +93,8 @@ private fun Arrow(glyph: String = "\u2192") {
     Txt(glyph, 15, weight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
-private const val LATIN = "knhom tov sala rean"
-private const val KHMER = "ខ្ញុំទៅសាលារៀន"
+private const val LATIN = "nham bay nov"
+private const val KHMER = "ញ៉ាំបាយនៅ"
 
 /** Types the Latin a letter at a time, then swaps it for the Khmer, on a loop. Static when animations are off. */
 @Composable

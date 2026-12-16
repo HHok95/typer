@@ -49,7 +49,7 @@ invoke("welcome").then(([tutorial, os]) => {
 
 const practice = document.getElementById("practice");
 practice.addEventListener("input", () => {
-  document.getElementById("done").hidden = !practice.value.includes("ខ្ញុំទៅសាលារៀន");
+  document.getElementById("done").hidden = !practice.value.includes("ញ៉ាំបាយនៅ");
 });
 
 document.querySelectorAll(".demo").forEach(d => {

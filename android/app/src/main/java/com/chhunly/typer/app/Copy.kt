@@ -65,7 +65,7 @@ data class Copy(
             ),
             done = "រួចរាល់",
             tryTitle = "សាកវាយ",
-            tryHint = "knhom tov sala rean",
+            tryHint = "nham bay nov",
             featuresTitle = "មុខងារ",
             features = listOf(
                 Feature("វាយដូចពេលឆាត", "វាយអក្សរឡាតាំងទាំងឃ្លា ហើយ Typer ប្តូរវាជាខ្មែរ។"),
@@ -118,7 +118,7 @@ data class Copy(
             ),
             done = "Done",
             tryTitle = "Try it",
-            tryHint = "knhom tov sala rean",
+            tryHint = "nham bay nov",
             featuresTitle = "Features",
             features = listOf(
                 Feature("Type how you chat", "Type a whole phrase in Latin letters and Typer turns it into Khmer."),

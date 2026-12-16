@@ -1,4 +1,4 @@
-//! typer "knhom tov sala rean"     one phrase
+//! typer "nham bay nov"            one phrase
 //! typer                           REPL, one phrase per line; a number after it picks (learns) that suggestion
 //! typer bench                     warm per-keystroke suggest() timings typing a 10-word phrase
 //! typer eval eval/test.tsv        top-1 / top-3 accuracy on "typed<TAB>expected" lines
