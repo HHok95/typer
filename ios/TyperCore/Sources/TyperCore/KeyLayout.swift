@@ -313,9 +313,10 @@ public enum KeyLayout {
         out.append(Key(action: action, rect: CGRect(x: x, y: y, width: w, height: h), longPress: longPress))
     }
 
-    /// The bottom row. Portrait text lines 123 up with z, the space bar with x…n, and return with m,
-    /// which is where the system keyboard puts them. Email, URL and web search keep that row and
-    /// carve their extra keys out of the space bar.
+    /// The bottom row. Phone portrait gives 123, the space bar and return the iOS 26 shares,
+    /// about 23/47/23 of the three keys (iPhone 16e, light and dark, the same frames).
+    /// A globe or a search period comes out of the space bar, so 123 does not shrink.
+    /// Email, URL and the iPad keep their own rows.
     private static func addBottom(_ out: inout [Key], width: CGFloat, metrics m: KeyMetrics, y: CGFloat,
                                   page: KeyPage, globe: Bool, form: KeyForm, letter: CGFloat, mod: CGFloat) {
         let left = m.side
@@ -334,14 +335,16 @@ public enum KeyLayout {
                           page: page, globe: globe, form: form, padDocked: m.padDocked)
             return
         }
+        if usesPhonePortraitBottom(m) {
+            addPhonePortraitBottom(&out, left: left, right: right, y: y, h: h, gap: gap, letter: letter,
+                                   globe: globe, form: form)
+            return
+        }
 
         let blockEnd = left + 2.5 * pitch - gap
         let returnStart = left + (form == .webSearch ? 8.25 : 7.5) * pitch
         var lead: [KeyAction] = [.page]
         if globe { lead.append(.globe) }
-        // No emoji key. Without a globe, 123 keeps the width it had beside that key
-        // and the space bar takes the rest of the left block. With a globe, 123 and
-        // the globe share the block and the space bar starts at the next gap.
         let slots = globe ? lead.count : 2
         let blockW = (blockEnd - left - CGFloat(slots - 1) * gap) / CGFloat(slots)
         var x = left
@@ -362,6 +365,40 @@ public enum KeyLayout {
         if spaceW > 1 { add(&out, .space, x, y, spaceW, h) }
         if returnEnd - returnStart > 1 { add(&out, .returnKey, returnStart, y, returnEnd - returnStart, h) }
         if m.padDocked { add(&out, .dismiss, right - letter, y, letter, h) }
+    }
+
+    /// Phone portrait only. Floating iPad and landscape use the other rows.
+    private static func usesPhonePortraitBottom(_ m: KeyMetrics) -> Bool {
+        m.returnColumn == nil && !m.padDocked && m.side >= 6 && m.gap == 6 && m.topClearance == 0
+    }
+
+    /// 123 and return each take 23 of 93 shares. The space bar takes 47. Light and dark use this same row.
+    private static func addPhonePortraitBottom(_ out: inout [Key], left: CGFloat, right: CGFloat, y: CGFloat,
+                                               h: CGFloat, gap: CGFloat, letter: CGFloat,
+                                               globe: Bool, form: KeyForm) {
+        let keySpan = right - left - 2 * gap
+        let share = keySpan / 93
+        let pageW = share * 23
+        let returnW = share * 23
+        var spaceW = keySpan - pageW - returnW
+        if globe { spaceW -= letter + gap }
+        if form == .webSearch { spaceW -= letter + gap }
+        var x = left
+        add(&out, .page, x, y, pageW, h)
+        x += pageW + gap
+        if globe {
+            add(&out, .globe, x, y, letter, h)
+            x += letter + gap
+        }
+        if spaceW > 1 {
+            add(&out, .space, x, y, spaceW, h)
+            x += spaceW + gap
+        }
+        if form == .webSearch {
+            add(&out, .char("."), x, y, letter, h, longPress: alternates(".", page: .numbers, upper: false))
+            x += letter + gap
+        }
+        add(&out, .returnKey, x, y, returnW, h)
     }
 
     private static func addLandscapeBottom(out: inout [Key], left: CGFloat, right: CGFloat, y: CGFloat, h: CGFloat,

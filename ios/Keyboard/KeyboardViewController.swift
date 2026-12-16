@@ -260,6 +260,7 @@ final class KeyboardViewController: UIInputViewController {
             closeSuggestionList()
             handle(composer.candidateTapped(index))
         }
+        layer.dismissSuggestions = { [unowned self] in self.closeSuggestionList() }
         layer.globeHold = { [unowned self] view, event in
             guard let event else { return }
             handleInputModeList(from: view, with: event)
@@ -291,23 +292,58 @@ final class KeyboardViewController: UIInputViewController {
             (identifier: item.identifier, label: item.label, frame: touch.convert(item.frame, to: view))
         }
         let width = view.bounds.width
-        let bar = model.metrics.barHeight + model.metrics.barGap
         if !model.typed.isEmpty {
             let text = model.suggestions.first ?? model.typed
-            if !text.isEmpty {
-                let slot = CGRect(x: 90, y: model.metrics.topClearance, width: max(1, width - 90 - 62), height: bar)
+            if !text.isEmpty, let slot = barSlotFrame(.topCandidate, width: width) {
                 items.append((identifier: "suggestion-slot-1", label: text, frame: slot))
             }
         }
-        if !model.typed.isEmpty, !model.suggestions.isEmpty {
-            let button = CGRect(
-                x: width - 58,
-                y: model.metrics.topClearance + (bar - 36) / 2,
-                width: 54,
-                height: 36)
+        if !model.typed.isEmpty, !model.suggestions.isEmpty, let button = barSlotFrame(.count, width: width) {
             items.append((identifier: "suggestion-count", label: "\(model.suggestions.count) suggestions", frame: button))
         }
         return items
+    }
+
+    /// The count chip and the top candidate, in the same cells the bar draws. The count stays on the left.
+    private func barSlotFrame(_ slot: BarSlot, width: CGFloat) -> CGRect? {
+        let size = SuggestionBar.candidatePointSize
+        let quoted = "\u{201C}\(model.typed)\u{201D}"
+        let top = model.suggestions.first ?? ""
+        let second = model.suggestions.count > 1 ? model.suggestions[1] : ""
+        let chip = textWidth("\(max(model.suggestions.count, 1))", size: size) + 4 + 12 + SuggestionBar.cellPadding * 2
+        let divider = KeyStyle.hairline
+        let listOpen = model.showAll && !model.suggestions.isEmpty
+        let frames: [SlotFrame] = listOpen
+            ? SuggestionBar.openFrames(barWidth: width, chip: chip, divider: divider)
+            : SuggestionBar.typingFrames(
+                barWidth: width, chip: chip, quoted: textWidth(quoted, size: size), top: textWidth(top, size: size),
+                second: textWidth(second, size: size), divider: divider, hasSecond: model.suggestions.count > 1)
+        var x = CGFloat(0)
+        let bar = model.metrics.barHeight + model.metrics.barGap
+        for (i, frame) in frames.enumerated() {
+            if i > 0, SuggestionBar.showsDivider(between: frames[i - 1].slot, and: frame.slot) {
+                x += divider
+            }
+            if frame.slot == slot {
+                return CGRect(x: x, y: model.metrics.topClearance, width: max(frame.width, 1), height: bar)
+            }
+            x += frame.width
+        }
+        // The open card hides the top candidate. Keep the element on the quoted cell so the test can still read it.
+        if slot == .topCandidate, let quoted = frames.first(where: { $0.slot == .quotedInput }) {
+            var origin = CGFloat(0)
+            for frame in frames {
+                if frame.slot == .quotedInput { break }
+                origin += frame.width + divider
+            }
+            return CGRect(x: origin, y: model.metrics.topClearance, width: max(quoted.width, 1), height: bar)
+        }
+        return nil
+    }
+
+    private func textWidth(_ text: String, size: CGFloat) -> CGFloat {
+        let font = UIFont.systemFont(ofSize: size, weight: .regular)
+        return ceil((text as NSString).size(withAttributes: [.font: font]).width)
     }
 
     /// A tap on a page accessibility control. The control sits above the touch layer, so the touch never

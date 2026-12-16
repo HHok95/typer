@@ -5,27 +5,21 @@ import XCTest
 /// Renders the keyboard view in the simulator. The system keyboard is captured separately by the UI test.
 @MainActor
 final class KeyboardShotTests: XCTestCase {
-    func testLightAndDarkAtRestAndWithKda() {
-        let sample = loadSuggestions("kda")
-        let cases: [(UIUserInterfaceStyle, String, String)] = [
-            (.light, "khmerswift-light-rest", ""),
-            (.dark, "khmerswift-dark-rest", ""),
-            (.light, "khmerswift-light-kda", "kda"),
-            (.dark, "khmerswift-dark-kda", "kda"),
+    func testIdleLightAndDark() {
+        let cases: [(UIUserInterfaceStyle, String)] = [
+            (.light, "khmerswift-light-idle"),
+            (.dark, "khmerswift-dark-idle"),
         ]
-        for (style, name, typed) in cases {
-            let image = render(style: style, typed: typed, suggestions: typed.isEmpty ? [] : sample.words).image
-            let att = XCTAttachment(image: image)
-            att.name = (sample.live || typed.isEmpty) ? name : name + "-sample"
-            att.lifetime = .keepAlways
-            add(att)
-            if typed.isEmpty { assertBottomRow(image, style: style) }
+        for (style, name) in cases {
+            let image = render(style: style, typed: "", suggestions: [], width: 393, clipboard: true).image
+            attach(image, name)
+            assertBottomRow(image, style: style, width: 393)
         }
     }
 
     /// The bottom row is 123, space, return. The point that used to be the emoji key is now the space bar.
-    private func assertBottomRow(_ image: UIImage, style: UIUserInterfaceStyle) {
-        let keys = KeyLayout.keys(width: 390, page: .letters, upper: true, globe: false)
+    private func assertBottomRow(_ image: UIImage, style: UIUserInterfaceStyle, width: CGFloat = 390) {
+        let keys = KeyLayout.keys(width: width, page: .letters, upper: true, globe: false)
         let page = keys.first { $0.action == .page }!
         let space = keys.first { $0.action == .space }!
         let spot = CGPoint(x: page.rect.maxX + 20, y: space.rect.midY)
@@ -39,80 +33,116 @@ final class KeyboardShotTests: XCTestCase {
         }
     }
 
-    /// The count button sits in the bar, and the open list covers the keys, in both appearances.
-    /// The keys stay laid out underneath the list. Touches on the list do not reach them.
-    func testSuggestionCountAndOpenList() {
-        let sample = loadSuggestions("knhom tov", limit: 9)
-        let words = sample.words
-        XCTAssertGreaterThan(words.count, 2)
-        let model = KeyboardModel()
-        model.metrics = .phone
-        model.typed = "knhom tov"
-        model.suggestions = words
-        model.showAll = true
-        let keys = model.keys(width: 390)
-        XCTAssertTrue(keys.contains { $0.action == .space })
-        XCTAssertTrue(keys.contains { $0.action == .backspace })
-
+    /// Typing at 393 and at 375, then the open card, in both appearances.
+    func testTypingAndOpenList() {
+        let wide = ["កដា", "ក្តា", "កដ"]
+        let tight = ["ខ្ញុំទៅផ្ទះវិញហើយ", "ខ្ញុំទៅ", "ទៅ", "ផ្ទះ", "វិញ", "ហើយ", "ណាស់", "មែន", "ទេ"]
         let cases: [(UIUserInterfaceStyle, String)] = [
             (.light, "khmerswift-light"),
             (.dark, "khmerswift-dark"),
         ]
         for (style, name) in cases {
-            let closed = render(style: style, typed: "knhom tov", suggestions: words, showAll: false).image
-            let open = render(style: style, typed: "knhom tov", suggestions: words, showAll: true).image
-            let suffix = sample.live ? "" : "-sample"
-            attach(closed, name + "-suggestions" + suffix)
-            attach(open, name + "-suggestion-list" + suffix)
-            assertCountButton(closed, style: style)
-            assertCountButton(open, style: style)
-            assertListCoversKeys(open, differsFrom: closed)
+            let at393 = render(style: style, typed: "kda", suggestions: wide, width: 393).image
+            let at375 = render(style: style, typed: "knhom tov", suggestions: tight, width: 375).image
+            let open = render(style: style, typed: "knhom tov", suggestions: tight, showAll: true, width: 393).image
+            attach(at393, name + "-typing-393")
+            attach(at375, name + "-typing-375")
+            attach(open, name + "-suggestion-list")
+            assertCountButton(at393, style: style)
+            assertCountButton(at375, style: style)
+            assertTopCandidateStaysFullSize(at375, word: tight[0], style: style)
+            assertListIsACard(open, style: style, width: 393)
         }
     }
 
-    /// The count button is a key-colored cap at the trailing end of the bar.
-    /// The sample sits above the caption, where the bar itself is the tray color.
+    /// The count chip sits on the left. It keeps its number and has no key-colored fill.
     private func assertCountButton(_ image: UIImage, style: UIUserInterfaceStyle) {
-        let xs: [CGFloat] = [320, 336, 348, 359, 370, 380]
-        let hit = xs.contains { x in
-            let rgb = pixel(image, CGPoint(x: x, y: 12))
-            if style == .dark { return abs(rgb.0 - 61) < 14 && abs(rgb.1 - 61) < 14 && abs(rgb.2 - 61) < 14 }
+        let cap = (4..<44).contains { x in
+            let rgb = pixel(image, CGPoint(x: CGFloat(x), y: 8))
+            if style == .dark { return abs(rgb.0 - 61) < 10 && abs(rgb.1 - 61) < 10 }
             return rgb.0 > 250 && rgb.1 > 250 && rgb.2 > 250
         }
-        XCTAssertTrue(hit, "count button fill was not found along the bar")
-    }
-
-    /// The list fill is the key color, so the middle of a cap stays the same. These points are the letters on the caps.
-    private func assertListCoversKeys(_ open: UIImage, differsFrom closed: UIImage) {
-        let probes = [
-            CGPoint(x: 26, y: 71), CGPoint(x: 175, y: 69), CGPoint(x: 364, y: 70),
-            CGPoint(x: 156, y: 123), CGPoint(x: 307, y: 128), CGPoint(x: 83, y: 178),
-        ]
-        let changed = probes.contains { point in
-            let p = pixel(open, point)
-            let q = pixel(closed, point)
-            return abs(p.0 - q.0) > 8 || abs(p.1 - q.1) > 8 || abs(p.2 - q.2) > 8
+        XCTAssertFalse(cap, "the count chip still has a key fill")
+        let glyph = (4..<48).contains { x in
+            let rgb = pixel(image, CGPoint(x: CGFloat(x), y: 26))
+            if style == .dark { return rgb.0 > 200 }
+            return rgb.0 < 40
         }
-        XCTAssertTrue(changed, "the open list did not change the key area")
+        XCTAssertTrue(glyph, "the count number was not drawn on the left of the bar")
     }
 
-    /// Asks the engine when the test bundle has the data. Otherwise the bar shows marked sample words.
-    private func loadSuggestions(_ input: String, limit: Int = 2) -> (words: [String], live: Bool) {
-        let sample = limit > 2
-            ? (words: ["ខ្ញុំទៅ", "ខ្ញុំទៅង", "ខ្ញុំទៅរ", "ខ្ញុំទៅស", "ខ្ញុំទៅល", "ខ្ញុំទៅវ", "ខ្ញុំទៅព", "ខ្ញុំទៅម", "ខ្ញុំទៅយ"], live: false)
-            : (words: ["កដា", "ក្តា"], live: false)
-        guard let dir = dataDir() else { return sample }
-        let engine = Engine(dataDir: dir, userDir: nil)
-        guard engine.loaded else { return sample }
-        let words = Array(engine.suggest(input, limit).prefix(limit))
-        return words.isEmpty ? sample : (words, true)
+    /// The long top candidate stays at 17 pt. A scaled word is much narrower than the measured text.
+    private func assertTopCandidateStaysFullSize(_ image: UIImage, word: String, style: UIUserInterfaceStyle) {
+        let font = UIFont.systemFont(ofSize: SuggestionBar.candidatePointSize)
+        let full = ceil((word as NSString).size(withAttributes: [.font: font]).width)
+        let ink = rightmostGlyphRun(image, style: style)
+        XCTAssertGreaterThanOrEqual(ink, full * 0.85, "top candidate ink \(ink) is below the 17 pt width \(full)")
     }
 
-    private func dataDir() -> String? {
-        let bundle = Bundle(for: KeyboardShotTests.self)
-        if let url = bundle.url(forResource: "data", withExtension: nil) { return url.path }
-        let nested = (bundle.resourcePath ?? "") + "/data"
-        return FileManager.default.fileExists(atPath: nested + "/lexicon.tsv") ? nested : nil
+    /// Width, in points, of the rightmost run of suggestion-bar glyphs. Gaps of 8 pt or less stay one run.
+    private func rightmostGlyphRun(_ image: UIImage, style: UIUserInterfaceStyle) -> CGFloat {
+        let width = Int(image.size.width)
+        let ys: [CGFloat] = [18, 22, 26, 30, 34]
+        var hit = Array(repeating: false, count: width)
+        for x in 0..<width {
+            for y in ys {
+                let rgb = pixel(image, CGPoint(x: CGFloat(x), y: y))
+                let glyph = style == .dark ? rgb.0 > 200 : rgb.0 < 40
+                if glyph {
+                    hit[x] = true
+                    break
+                }
+            }
+        }
+        var runs: [(Int, Int)] = []
+        var start: Int?
+        var last: Int?
+        for x in 0..<width {
+            if hit[x] {
+                if start == nil { start = x }
+                last = x
+            } else if let s = start, let end = last, x - end > 8 {
+                runs.append((s, end))
+                start = nil
+                last = nil
+            }
+        }
+        if let s = start, let end = last { runs.append((s, end)) }
+        guard let run = runs.last else { return 0 }
+        return CGFloat(run.1 - run.0 + 1)
+    }
+
+    /// The open list is a card on the left. The key gap on the right stays the tray.
+    private func assertListIsACard(_ image: UIImage, style: UIUserInterfaceStyle, width: CGFloat) {
+        let frame = SuggestionList.frame(metrics: .phone, keyboardHeight: KeyMetrics.phone.height(extraRow: false), width: width)
+        let inside = pixel(image, CGPoint(x: frame.maxX - 12, y: frame.minY + 52))
+        let outside = pixel(image, CGPoint(x: min(width - 20, frame.maxX + 40), y: 98))
+        if style == .dark {
+            XCTAssertEqual(inside.0, 61, accuracy: 12, "card fill was \(inside)")
+            XCTAssertLessThan(outside.0, 40, "the right side was covered \(outside)")
+        } else {
+            XCTAssertGreaterThan(inside.0, 245, "card fill was \(inside)")
+            XCTAssertEqual(outside.0, 223, accuracy: 16, "the right side was covered \(outside)")
+        }
+        XCTAssertLessThan(frame.maxX, width * 0.65)
+    }
+
+    /// The active language toggle is a filled pill, full strength, in both appearances.
+    func testActiveToggleFill() {
+        let light = render(style: .light, typed: "", suggestions: [], layout: .khmer).image
+        let dark = render(style: .dark, typed: "", suggestions: [], layout: .khmer).image
+        attach(light, "khmerswift-light-toggle")
+        attach(dark, "khmerswift-dark-toggle")
+        // Left of the ក glyph, inside the white pill. EN is the first 44 pt.
+        let spot = CGPoint(x: 54, y: 14)
+        let lightFill = pixel(light, spot)
+        let darkFill = pixel(dark, spot)
+        XCTAssertEqual(lightFill.0, 255, accuracy: 8, "light toggle fill was \(lightFill)")
+        XCTAssertEqual(lightFill.1, 255, accuracy: 8)
+        XCTAssertEqual(lightFill.2, 255, accuracy: 8)
+        XCTAssertEqual(darkFill.0, 58, accuracy: 8, "dark toggle fill was \(darkFill)")
+        XCTAssertEqual(darkFill.1, 58, accuracy: 8)
+        XCTAssertEqual(darkFill.2, 60, accuracy: 8)
     }
 
     func testFlipRestylesWithoutReloading() {
@@ -189,15 +219,16 @@ final class KeyboardShotTests: XCTestCase {
         add(att)
     }
 
-    private func render(style: UIUserInterfaceStyle, typed: String, suggestions: [String], followTrait: Bool = false, showAll: Bool = false) -> (image: UIImage, window: UIWindow, host: UIHostingController<KeyboardView>) {
+    private func render(style: UIUserInterfaceStyle, typed: String, suggestions: [String], followTrait: Bool = false, showAll: Bool = false, layout: Composer.Layout = .sing, width: CGFloat = 390, clipboard: Bool = false) -> (image: UIImage, window: UIWindow, host: UIHostingController<KeyboardView>) {
         let model = KeyboardModel()
         model.metrics = .phone
         model.typed = typed
         model.suggestions = suggestions
         model.showAll = showAll
         model.needsGlobe = false
+        model.clipboardAllowed = clipboard
         model.mode = "ខ"
-        model.layout = .sing
+        model.layout = layout
         model.canToggle = typed.isEmpty
         model.canSwitch = typed.isEmpty
         model.hint = typed.isEmpty ? BarHint.text(khmer: false) : nil
@@ -217,7 +248,7 @@ final class KeyboardShotTests: XCTestCase {
             onClearClips: {},
             onPinClip: { _ in })
         let host = UIHostingController(rootView: root)
-        let size = CGSize(width: 390, height: model.height)
+        let size = CGSize(width: width, height: model.height)
         host.overrideUserInterfaceStyle = followTrait ? .unspecified : style
         let window = UIWindow(frame: CGRect(origin: .zero, size: size))
         window.overrideUserInterfaceStyle = style

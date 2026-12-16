@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 struct KeyboardView: View {
     @ObservedObject var model: KeyboardModel
@@ -27,7 +28,7 @@ struct KeyboardView: View {
         GeometryReader { geo in
             let width = geo.size.width
             ZStack(alignment: .topLeading) {
-                suggestionBar
+                suggestionBar(width: width)
                     .padding(.top, model.metrics.topClearance)
                 if model.showClipboard {
                     clipboardPanel
@@ -41,7 +42,7 @@ struct KeyboardView: View {
                             .frame(width: key.rect.width, height: key.rect.height)
                             .offset(x: key.rect.minX, y: key.rect.minY)
                     }
-                    if model.showAll && !model.typed.isEmpty && !model.suggestions.isEmpty { suggestionList }
+                    if model.showAll && !model.typed.isEmpty && !model.suggestions.isEmpty { suggestionList(width: width) }
                     ForEach(keys.filter { isPreviewed($0) }, id: \.action) { key in preview(key, width: width) }
                     if let p = model.panel { longPressPanel(p) }
                 }
@@ -57,31 +58,6 @@ struct KeyboardView: View {
 
     // MARK: suggestion bar
 
-    private struct Slot {
-        var text: String
-        var enabled: Bool
-        var tap: () -> Void
-    }
-
-    /// Three QuickType slots. The centre is the top Khmer pick. The right slot is the Latin you typed, in quotes.
-    private var slots: [Slot] {
-        if !model.typed.isEmpty {
-            let s = model.suggestions
-            return [
-                Slot(text: s.count > 1 ? s[1] : "", enabled: s.count > 1) { onCandidate(1) },
-                Slot(text: s.first ?? model.typed, enabled: true) { s.isEmpty ? onLatin() : onCandidate(0) },
-                Slot(text: "\u{201C}\(model.typed)\u{201D}", enabled: true, tap: onLatin),
-            ]
-        }
-        let w = model.englishWords
-        guard w.count > 1 else { return [] }
-        return [
-            Slot(text: w.count > 2 ? w[2] : "", enabled: w.count > 2) { onEnglishWord(2) },
-            Slot(text: w[1], enabled: true) { onEnglishWord(1) },
-            Slot(text: "\u{201C}\(w[0])\u{201D}", enabled: true) { onEnglishWord(0) },
-        ]
-    }
-
     private var pasteLabel: String? {
         if model.showClipboard { return nil }
         if let fresh = model.fresh { return fresh }
@@ -89,72 +65,167 @@ struct KeyboardView: View {
         return nil
     }
 
-    private var suggestionBar: some View {
-        HStack(spacing: 0) {
-            modeButton("EN", selected: model.layout == .sing && model.mode == "EN", enabled: model.canToggle, onEnglish)
-                .accessibilityIdentifier("keyboard-english")
-                .accessibilityLabel("English")
-            modeButton("ក", selected: model.layout == .khmer, enabled: model.canSwitch, onKhmerScript)
-                .accessibilityLabel("Khmer letters")
-            Group {
-                if let paste = pasteLabel {
-                    Text(oneLine(paste))
-                        .font(.system(size: 17))
-                        .foregroundColor(palette.label)
-                        .lineLimit(1)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .contentShape(Rectangle())
-                        .onTouchUp(onPaste)
-                } else if slots.isEmpty {
-                    restingSlots(model.hint)
-                } else {
-                    ForEach(Array(slots.enumerated()), id: \.offset) { i, slot in
-                        if i > 0 { barDivider }
-                        Text(slot.text)
-                            .font(.system(size: 17))
-                            .foregroundColor(palette.label)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.6)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                            .contentShape(Rectangle())
-                            .accessibilityIdentifier("suggestion-slot-\(i)")
-                            .onTouchUp { if slot.enabled { slot.tap() } }
-                    }
+    /// `SuggestionBar.slots` is the order. Typing widths come from the same measurements.
+    private func suggestionBar(width: CGFloat) -> some View {
+        let barH = model.metrics.barHeight + model.metrics.barGap
+        let typing = !model.typed.isEmpty && !model.suggestions.isEmpty
+        let listOpen = typing && model.showAll
+        let quoted = "\u{201C}\(model.typed)\u{201D}"
+        let top = model.suggestions.first ?? ""
+        let second = model.suggestions.count > 1 ? model.suggestions[1] : ""
+        let size = SuggestionBar.candidatePointSize
+        let chip = textWidth("\(model.suggestions.count)", size: size) + 4 + 12 + SuggestionBar.cellPadding * 2
+        let quotedW = textWidth(quoted, size: size)
+        let topW = textWidth(top, size: size)
+        let secondW = textWidth(second, size: size)
+        let pieces = SuggestionBar.slots(
+            typed: !model.typed.isEmpty,
+            suggestionCount: model.suggestions.count,
+            paste: pasteLabel != nil,
+            hint: model.hint != nil,
+            clipboard: showClipboardButton,
+            barWidth: width,
+            chip: chip,
+            quoted: quotedW,
+            top: topW,
+            second: secondW,
+            divider: KeyStyle.hairline,
+            listOpen: listOpen)
+        let frames: [SlotFrame] = listOpen
+            ? SuggestionBar.openFrames(barWidth: width, chip: chip, divider: KeyStyle.hairline)
+            : (typing ? SuggestionBar.typingFrames(
+                barWidth: width, chip: chip, quoted: quotedW, top: topW, second: secondW,
+                divider: KeyStyle.hairline, hasSecond: model.suggestions.count > 1) : [])
+        let widths = Dictionary(uniqueKeysWithValues: frames.map { ($0.slot, $0.width) })
+        return HStack(spacing: 0) {
+            ForEach(Array(pieces.enumerated()), id: \.offset) { i, slot in
+                if i > 0, SuggestionBar.showsDivider(between: pieces[i - 1], and: slot) {
+                    barDivider
                 }
-            }
-            if pasteLabel == nil && !model.typed.isEmpty && !model.suggestions.isEmpty { suggestionCountButton }
-            if showClipboardButton {
-                Image(systemName: model.showClipboard ? "clipboard.fill" : "clipboard")
-                    .font(.system(size: 18))
-                    .foregroundColor(palette.label)
-                    .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
-                    .onTouchUp(onClipboard)
-                    .accessibilityLabel("Clipboard")
+                barSlot(slot, width: widths[slot])
             }
         }
-        .padding(.leading, 2)
-        .padding(.trailing, showClipboardButton ? 2 : 0)
-        // The stock bar fills the strip above the keys. Keys stay where they already line up.
-        .frame(height: model.metrics.barHeight + model.metrics.barGap)
+        .frame(width: width, height: barH, alignment: .leading)
     }
 
-    /// Count of every candidate, beside the bar. A tap opens the numbered list. A second tap closes it.
-    private var suggestionCountButton: some View {
-        HStack(spacing: 3) {
-            Text("\(model.suggestions.count)")
-                .font(.system(size: 16, weight: .semibold).monospacedDigit())
-            Image(systemName: model.showAll ? "chevron.up" : "chevron.down")
-                .font(.system(size: 12, weight: .bold))
+    private func textWidth(_ text: String, size: CGFloat) -> CGFloat {
+        let font = UIFont.systemFont(ofSize: size, weight: .regular)
+        return ceil((text as NSString).size(withAttributes: [.font: font]).width)
+    }
+
+    @ViewBuilder private func barSlot(_ slot: BarSlot, width: CGFloat?) -> some View {
+        if let width {
+            slotBody(slot)
+                .frame(width: width, height: model.metrics.barHeight + model.metrics.barGap, alignment: .center)
+                .layoutPriority(slot == .topCandidate ? 1 : 0)
+                .clipped()
+        } else {
+            slotBody(slot)
         }
-        .foregroundColor(palette.label)
-        .frame(width: 54, height: 36)
-        .background(
-            RoundedRectangle(cornerRadius: model.metrics.radius, style: .continuous)
-                .fill(palette.letter)
-        )
+    }
+
+    @ViewBuilder private func slotBody(_ slot: BarSlot) -> some View {
+        switch slot {
+        case .englishToggle:
+            modeButton("EN", selected: model.layout == .sing && model.mode == "EN", enabled: model.canToggle, onEnglish)
+                .accessibilityLabel("English")
+        case .khmerToggle:
+            modeButton("ក", selected: model.layout == .khmer, enabled: model.canSwitch, onKhmerScript)
+                .accessibilityLabel("Khmer letters")
+        case .topCandidate:
+            let item = candidateItem(slot)
+            HStack(spacing: 0) {
+                Spacer(minLength: SuggestionBar.cellPadding)
+                Text(item.text)
+                    .font(.system(size: SuggestionBar.candidatePointSize))
+                    .foregroundColor(palette.label)
+                    .lineLimit(1)
+                    .multilineTextAlignment(.center)
+                Spacer(minLength: SuggestionBar.cellPadding)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .contentShape(Rectangle())
+            .accessibilityElement(children: .ignore)
+            .accessibilityIdentifier("suggestion-slot-1")
+            .accessibilityLabel(item.text)
+            .onTouchUp { if item.enabled { item.action() } }
+        case .secondCandidate, .quotedInput:
+            let item = candidateItem(slot)
+            Text(item.text)
+                .font(.system(size: SuggestionBar.candidatePointSize))
+                .foregroundColor(palette.label)
+                .lineLimit(1)
+                .truncationMode(slot == .quotedInput ? .middle : .tail)
+                .padding(.horizontal, SuggestionBar.cellPadding)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+                .onTouchUp { if item.enabled { item.action() } }
+        case .count:
+            suggestionCountButton
+        case .clipboard:
+            clipboardButton
+        case .hint:
+            Text(model.hint ?? "")
+                .font(.system(size: 15))
+                .foregroundColor(palette.secondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+                .padding(.horizontal, SuggestionBar.cellPadding)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        case .paste:
+            Text(oneLine(pasteLabel ?? ""))
+                .font(.system(size: 17))
+                .foregroundColor(palette.label)
+                .lineLimit(1)
+                .padding(.horizontal, SuggestionBar.cellPadding)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+                .onTouchUp(onPaste)
+        case .resting:
+            Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    /// The second candidate, the top candidate, then the quoted text. English words use the same three places.
+    private func candidateItem(_ slot: BarSlot) -> (text: String, enabled: Bool, action: () -> Void) {
+        if !model.typed.isEmpty {
+            let s = model.suggestions
+            switch slot {
+            case .secondCandidate:
+                return (s.count > 1 ? s[1] : "", s.count > 1, { onCandidate(1) })
+            case .topCandidate:
+                return (s.first ?? model.typed, true, { s.isEmpty ? onLatin() : onCandidate(0) })
+            default:
+                return ("\u{201C}\(model.typed)\u{201D}", true, onLatin)
+            }
+        }
+        let w = model.englishWords
+        switch slot {
+        case .secondCandidate:
+            return (w.count > 2 ? w[2] : "", w.count > 2, { onEnglishWord(2) })
+        case .topCandidate:
+            return (w.count > 1 ? w[1] : "", w.count > 1, { onEnglishWord(1) })
+        default:
+            let word = w.first ?? ""
+            return (word.isEmpty ? "" : "\u{201C}\(word)\u{201D}", !word.isEmpty, { onEnglishWord(0) })
+        }
+    }
+
+    /// The number, then chevron.down, or chevron.up while the card is open. No fill.
+    /// The whole chip is the hit area, at least 48 by 44 pt.
+    private var suggestionCountButton: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+            Text("\(model.suggestions.count)")
+                .font(.system(size: 17, weight: .regular).monospacedDigit())
+                .foregroundColor(palette.label)
+            Image(systemName: model.showAll ? "chevron.up" : "chevron.down")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundColor(palette.chevron)
+                .alignmentGuide(.firstTextBaseline) { $0[.bottom] }
+        }
+        .padding(.horizontal, SuggestionBar.cellPadding)
+        .frame(minWidth: SuggestionBar.chipMinWidth, minHeight: SuggestionBar.chipMinHeight, maxHeight: .infinity)
         .contentShape(Rectangle())
-        .padding(.trailing, 4)
         .onTouchUp {
             model.showAll.toggle()
             model.listOffset = 0
@@ -163,32 +234,35 @@ struct KeyboardView: View {
         .accessibilityLabel("\(model.suggestions.count) suggestions")
     }
 
-    /// Every candidate, numbered from 1, scrolling over the keys. The touch layer takes the drags and taps.
-    /// The fill is the key color, so the sheet follows the same light and dark keyboard.
-    private var suggestionList: some View {
-        let viewport = SuggestionList.viewport(metrics: model.metrics, keyboardHeight: model.height)
-        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
-        return ZStack(alignment: .top) {
-            shape
-                .fill(palette.letter)
-                .overlay(shape.strokeBorder(palette.divider, lineWidth: KeyStyle.hairline))
-                .shadow(color: Color.black.opacity(0.18), radius: 8, x: 0, y: 2)
-            VStack(spacing: 0) {
-                ForEach(Array(model.suggestions.enumerated()), id: \.offset) { i, word in
-                    suggestionRow(word, number: i + 1, primary: i == 0)
-                }
-            }
-            .fixedSize(horizontal: false, vertical: true)
-            .offset(y: -model.listOffset)
-            .frame(height: viewport, alignment: .top)
-            .clipShape(shape)
-        }
-        .frame(height: viewport)
-        .padding(.horizontal, model.metrics.side)
-        .offset(y: model.metrics.strip)
+    private var clipboardButton: some View {
+        Image(systemName: "doc.on.clipboard")
+            .font(.system(size: 17, weight: .regular))
+            .foregroundColor(palette.label)
+            .frame(width: 44, height: 44)
+            .contentShape(Rectangle())
+            .onTouchUp(onClipboard)
+            .accessibilityLabel("Clipboard")
     }
 
-    private func suggestionRow(_ word: String, number: Int, primary: Bool) -> some View {
+    /// A 154 pt card under the chip. Three rows show, and the top half of the fourth. The touch layer scrolls and picks.
+    /// A tap outside the card closes it and does not type.
+    private func suggestionList(width: CGFloat) -> some View {
+        let frame = SuggestionList.frame(metrics: model.metrics, keyboardHeight: model.height, width: width)
+        return VStack(spacing: 0) {
+            ForEach(Array(model.suggestions.enumerated()), id: \.offset) { i, word in
+                suggestionRow(word, number: i + 1, primary: i == 0, separator: i < model.suggestions.count - 1)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .offset(y: -model.listOffset)
+        .frame(width: frame.width, height: frame.height, alignment: .top)
+        .background(palette.letter)
+        .clipShape(RoundedRectangle(cornerRadius: SuggestionList.cornerRadius, style: .continuous))
+        .shadow(color: palette.cardShadow, radius: 8, y: 3)
+        .offset(x: frame.minX, y: frame.minY)
+    }
+
+    private func suggestionRow(_ word: String, number: Int, primary: Bool, separator: Bool) -> some View {
         HStack(spacing: 10) {
             Text("\(number)")
                 .font(.system(size: 15, weight: .semibold).monospacedDigit())
@@ -203,8 +277,11 @@ struct KeyboardView: View {
         }
         .padding(.horizontal, 14)
         .frame(maxWidth: .infinity, minHeight: SuggestionList.rowHeight, maxHeight: SuggestionList.rowHeight, alignment: .leading)
+        .background(primary ? palette.rowHighlight : Color.clear)
         .overlay(alignment: .bottom) {
-            Rectangle().fill(palette.divider).frame(height: KeyStyle.hairline)
+            if separator {
+                Rectangle().fill(palette.divider).frame(height: KeyStyle.hairline)
+            }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityIdentifier("suggestion-row-\(number)")
@@ -217,27 +294,9 @@ struct KeyboardView: View {
     }
 
     private var barDivider: some View {
-        Rectangle().fill(palette.divider).frame(width: KeyStyle.hairline).padding(.vertical, 10)
-    }
-
-    /// Two faint rules, as on the system bar at rest, whether or not the centre slot has the hint.
-    private func restingSlots(_ hint: String?) -> some View {
-        HStack(spacing: 0) {
-            Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity)
-            barDivider
-            Group {
-                if let hint {
-                    Text(hint)
-                        .font(.system(size: 15))
-                        .foregroundColor(palette.secondary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            barDivider
-            Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
+        Rectangle()
+            .fill(palette.barRule)
+            .frame(width: KeyStyle.hairline, height: SuggestionBar.dividerLength)
     }
 
     private func modeButton(_ title: String, selected: Bool, enabled: Bool, _ action: @escaping () -> Void) -> some View {
@@ -245,8 +304,15 @@ struct KeyboardView: View {
             .font(.system(size: 16, weight: selected ? .semibold : .regular))
             .foregroundColor(selected ? palette.label : palette.secondary)
             .frame(width: 44, height: 44)
+            .background {
+                if selected {
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(palette.modeFill)
+                        .padding(.horizontal, 4)
+                        .padding(.vertical, 6)
+                }
+            }
             .contentShape(Rectangle())
-            .opacity(enabled ? 1 : 0.35)
             .onTouchUp { if enabled { action() } }
     }
 
@@ -503,12 +569,24 @@ struct KeyPalette {
     var shiftPressed: Color
     var label: Color
     var secondary: Color
+    /// Row lines on a key-colored panel. A translucent line stays visible on white and on #3D3D3D.
     var divider: Color
+    /// The suggestion bar rules, sampled on the iPhone 16e tray. #CDCED5 in light, #323234 in dark.
+    var barRule: Color
+    /// The chip chevron. #8A8A8E in light, #98989F in dark.
+    var chevron: Color
+    /// The active EN or ក toggle. White in light, #3A3A3C in dark.
+    var modeFill: Color
+    /// The first row of the suggestion card.
+    var rowHighlight: Color
+    var cardShadow: Color
     var returnBlue: Color
     var returnPressed: Color
 
     static func resolve(_ scheme: ColorScheme) -> KeyPalette {
         let dark = scheme == .dark
+        // Sampled from the iOS 26 system keyboard on iPhone 16e (system-light-rest, system-dark-rest).
+        // Keys and the tray already matched those shots. The bar rules are the measured lines.
         return KeyPalette(
             tray: dark ? Color(rgb(0x17, 0x17, 0x17)) : Color(rgb(0xDF, 0xE0, 0xE6)),
             letter: dark ? Color(rgb(0x3D, 0x3D, 0x3D)) : .white,
@@ -518,6 +596,11 @@ struct KeyPalette {
             label: dark ? .white : .black,
             secondary: dark ? Color(white: 0.62) : Color(white: 0.45),
             divider: dark ? Color.white.opacity(0.18) : Color.black.opacity(0.16),
+            barRule: dark ? Color(rgb(0x32, 0x32, 0x34)) : Color(rgb(0xCD, 0xCE, 0xD5)),
+            chevron: dark ? Color(rgb(0x98, 0x98, 0x9F)) : Color(rgb(0x8A, 0x8A, 0x8E)),
+            modeFill: dark ? Color(rgb(0x3A, 0x3A, 0x3C)) : .white,
+            rowHighlight: dark ? Color.white.opacity(0.14) : Color(rgb(0xDF, 0xE0, 0xE6)),
+            cardShadow: Color.black.opacity(dark ? 0.45 : 0.16),
             returnBlue: dark ? Color(rgb(0x0A, 0x84, 0xFF)) : Color(rgb(0x00, 0x7A, 0xFF)),
             returnPressed: dark ? Color(rgb(0x00, 0x6A, 0xD4)) : Color(rgb(0x00, 0x63, 0xCC)))
     }
@@ -535,7 +618,8 @@ enum KeyboardChrome {
 }
 
 enum KeyStyle {
-    /// iOS 26 system keyboard. Light keys are white on #DFE0E6. Dark keys are #3D3D3D on a #171717 tray.
+    /// iOS 26 system keyboard, sampled on iPhone 16e. Light keys are white on #DFE0E6.
+    /// Dark keys are #3D3D3D on #171717. The bar rules are #CDCED5 and #323234, 24 pt tall.
     /// Letters and function keys are the same grey, with white glyphs. The engaged shift key is white
     /// with a black arrow, as on an iPhone 16 Pro Max. The fill meets the tray with no lip and no shadow.
     /// systemGray4 (#3A3A3C) is the nearest system gray and is a few points off, so the key fill stays measured.

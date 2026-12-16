@@ -28,6 +28,8 @@ final class TouchLayer: UIView {
     /// Finger travel while the list is open. Down is positive.
     var scrollSuggestions: (CGFloat) -> Void = { _ in }
     var pickSuggestion: (Int) -> Void = { _ in }
+    /// A tap outside the open card. Closes the list and does not type.
+    var dismissSuggestions: () -> Void = {}
 
     private var tracker = KeyTouches<ObjectIdentifier>()
     private var repeater: Task<Void, Never>?
@@ -56,8 +58,10 @@ final class TouchLayer: UIView {
     deinit { repeater?.cancel(); hold?.timer.cancel() }
 
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+        guard bounds.contains(point) else { return false }
+        if suggestionFrame() != nil { return true }  // the open card eats the bar and the keys, so an outside tap cannot type
         let rects = keys(bounds.width).map(\.rect)
-        guard bounds.contains(point), let top = rects.map(\.minY).min(), let bottom = rects.map(\.maxY).max() else { return false }
+        guard let top = rects.map(\.minY).min(), let bottom = rects.map(\.maxY).max() else { return false }
         return point.y >= top - 3 && point.y <= bottom + 4  // not below the strip while the Clipboard panel is open
     }
 
@@ -112,8 +116,7 @@ final class TouchLayer: UIView {
     private func rowItems(_ words: [String], in list: CGRect) -> [(identifier: String, label: String, frame: CGRect)] {
         let offset = suggestionList().offset
         return words.enumerated().compactMap { index, word in
-            let y = list.minY + CGFloat(index) * SuggestionList.rowHeight - offset
-            let row = CGRect(x: list.minX, y: y, width: list.width, height: SuggestionList.rowHeight)
+            let row = SuggestionList.rowFrame(index: index, in: list, offset: offset)
             guard row.intersects(list) else { return nil }
             let number = index + 1
             return (identifier: "suggestion-row-\(number)", label: "\(number), \(word)", frame: row)
@@ -147,8 +150,7 @@ final class TouchLayer: UIView {
     private func rowElements(_ words: [String], in list: CGRect) -> [UIAccessibilityElement] {
         let offset = suggestionList().offset
         return words.enumerated().compactMap { index, word in
-            let y = list.minY + CGFloat(index) * SuggestionList.rowHeight - offset
-            let row = CGRect(x: list.minX, y: y, width: list.width, height: SuggestionList.rowHeight)
+            let row = SuggestionList.rowFrame(index: index, in: list, offset: offset)
             guard row.intersects(list) else { return nil }
             let number = index + 1
             let element = UIAccessibilityElement(accessibilityContainer: access)
@@ -211,11 +213,18 @@ final class TouchLayer: UIView {
         for t in touches.sorted(by: { $0.timestamp < $1.timestamp }) {
             if pad != nil { continue }  // the trackpad owns the keyboard until its finger lifts
             let at = t.location(in: self)
-            if let frame = suggestionFrame(), frame.contains(at) {
-                // The list covers the keys. This finger scrolls or picks a row, and does not hold the key underneath.
-                closePanel(typing: false)
-                hold?.timer.cancel(); hold = nil
-                listDrag = (ObjectIdentifier(t), SuggestionTouch(y: at.y - frame.minY, at: t.timestamp))
+            if let frame = suggestionFrame() {
+                if frame.contains(at) {
+                    // Inside the card: scroll or pick. The finger does not hold the key underneath.
+                    closePanel(typing: false)
+                    hold?.timer.cancel(); hold = nil
+                    listDrag = (ObjectIdentifier(t), SuggestionTouch(y: at.y - frame.minY, at: t.timestamp))
+                } else {
+                    closePanel(typing: false)
+                    hold?.timer.cancel(); hold = nil
+                    listDrag = nil
+                    dismissSuggestions()
+                }
                 continue
             }
             closePanel(typing: true)  // like rollover: a new touch finishes the open panel
