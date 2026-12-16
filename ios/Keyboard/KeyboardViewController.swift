@@ -20,7 +20,7 @@ final class KeyboardModel: ObservableObject {
     @Published var typed = ""
     @Published var trackpad = false  // holding space: the keys go blank and the finger moves the caret
     @Published var suggestions: [String] = []
-    /// The numbered candidate list is open over the keys. The keys stay in `keys` so a hold can still trackpad or long-press.
+    /// The numbered candidate list is open over the keys. A touch on the list scrolls or picks a row.
     @Published var showAll = false
     /// Scroll offset of the open candidate list, in points.
     @Published var listOffset: CGFloat = 0

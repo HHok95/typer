@@ -40,7 +40,7 @@ final class KeyboardShotTests: XCTestCase {
     }
 
     /// The count button sits in the bar, and the open list covers the keys, in both appearances.
-    /// The keys stay laid out underneath, so a hold can still trackpad or long-press.
+    /// The keys stay laid out underneath the list. Touches on the list do not reach them.
     func testSuggestionCountAndOpenList() {
         let sample = loadSuggestions("knhom tov", limit: 9)
         let words = sample.words

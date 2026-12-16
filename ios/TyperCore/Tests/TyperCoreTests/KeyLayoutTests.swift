@@ -407,4 +407,17 @@ extension KeyLayoutTests {
         XCTAssertNil(SuggestionList(count: 0, offset: 0, viewport: viewport).row(at: 20))
         XCTAssertEqual(SuggestionList.dragStart, 12)
     }
+
+    func testAOneSecondHoldThenLiftPicksTheRow() {
+        let viewport = SuggestionList.viewport(metrics: .phone, keyboardHeight: KeyMetrics.phone.height(extraRow: false))
+        let list = SuggestionList(count: 9, offset: 0, viewport: viewport)
+        let touch = SuggestionTouch(y: 20, at: 0)
+        XCTAssertEqual(touch.lifted(at: 20, in: list, time: 1), 0)
+        var nudged = SuggestionTouch(y: 20, at: 0)
+        XCTAssertNil(nudged.moved(to: 20 + SuggestionList.dragStart - 1))
+        XCTAssertEqual(nudged.lifted(at: 20 + SuggestionList.dragStart - 1, in: list, time: 1), 0)
+        var dragged = SuggestionTouch(y: 20, at: 0)
+        XCTAssertNotNil(dragged.moved(to: 20 + SuggestionList.dragStart))
+        XCTAssertNil(dragged.lifted(at: 20 + SuggestionList.dragStart, in: list, time: 1))
+    }
 }
