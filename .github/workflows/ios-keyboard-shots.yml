@@ -1,6 +1,7 @@
 name: ios-keyboard-shots
 
-# Opt-in screenshots of the system keyboard and KhmerSwift. Does not change ci.yml.
+# Opt-in screenshots of the system keyboard, KhmerSwift, and the onboarding tour.
+# Does not change ci.yml.
 # Runs on a pull request that touches ios/, or when started by hand.
 on:
   workflow_dispatch:
@@ -120,17 +121,24 @@ jobs:
           run_one dark shots-dark \
             -only-test-configuration Dark \
             -only-testing:KhmerSwiftSystemShots/SystemKeyboardShotTests/testSystemKeyboardDark
-          # One pass of the keyboard flow, in the light configuration. Xcode Cloud runs both configurations.
+          # The keyboard flow and the onboarding tour. Xcode Cloud runs both configurations.
+          # Onboarding is its own pass per appearance so each screen is captured in light and in dark.
           run_one light ui-flow \
             -only-test-configuration Light \
-            -only-testing:KhmerSwiftUITests/KeyboardFlowTests/testTypesAPhrasePicksTheSecondSuggestionAndDeletes
+            -only-testing:KhmerSwiftUITests/KeyboardFlowTests/testTypesAPhrasePicksTheSecondSuggestionAndDeletes \
+            -only-testing:KhmerSwiftUITests/OnboardingShotTests/testOnboardingScreens
+          run_one dark onboarding-dark \
+            -only-test-configuration Dark \
+            -only-testing:KhmerSwiftUITests/OnboardingShotTests/testOnboardingScreens
           light_code=$(cat build/shots-light.code)
           dark_code=$(cat build/shots-dark.code)
           ui_code=$(cat build/ui-flow.code)
+          onboard_code=$(cat build/onboarding-dark.code)
           find build/keyboard-shots -type f -print
           if [ "$light_code" -ne 0 ]; then exit "$light_code"; fi
           if [ "$dark_code" -ne 0 ]; then exit "$dark_code"; fi
-          exit "$ui_code"
+          if [ "$ui_code" -ne 0 ]; then exit "$ui_code"; fi
+          exit "$onboard_code"
       - if: always()
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
@@ -141,4 +149,5 @@ jobs:
             build/shots-light.xcresult
             build/shots-dark.xcresult
             build/ui-flow.xcresult
+            build/onboarding-dark.xcresult
           if-no-files-found: warn

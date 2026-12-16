@@ -119,8 +119,10 @@ struct KeyboardView: View {
                 .frame(width: width, height: model.metrics.barHeight + model.metrics.barGap, alignment: .center)
                 .layoutPriority(slot == .topCandidate ? 1 : 0)
                 .clipped()
+                .keyboardMark(KeyboardMarkKey.name(slot))
         } else {
             slotBody(slot)
+                .keyboardMark(KeyboardMarkKey.name(slot))
         }
     }
 
@@ -159,6 +161,7 @@ struct KeyboardView: View {
                 .padding(.horizontal, SuggestionBar.cellPadding)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
+                .accessibilityIdentifier(slot == .quotedInput ? "suggestion-quoted" : "suggestion-slot-2")
                 .onTouchUp { if item.enabled { item.action() } }
         case .count:
             suggestionCountButton
@@ -260,6 +263,7 @@ struct KeyboardView: View {
         .clipShape(RoundedRectangle(cornerRadius: SuggestionList.cornerRadius, style: .continuous))
         .shadow(color: palette.cardShadow, radius: 8, y: 3)
         .offset(x: frame.minX, y: frame.minY)
+        .keyboardMark(KeyboardMarkKey.list)
     }
 
     private func suggestionRow(_ word: String, number: Int, primary: Bool, separator: Bool) -> some View {
@@ -636,6 +640,42 @@ enum KeyStyle {
     static let divider = Color(UIColor.separator)
     static let returnBlue = Color(UIColor.systemBlue)
     static let returnPressed = dynamic(light: rgb(0x00, 0x63, 0xCC), dark: rgb(0x00, 0x6A, 0xD4))
+}
+
+/// Bounds of the bar controls and the open candidate card, in the keyboard view.
+/// The onboarding tour hangs its ring on these, so the ring follows the real layout.
+struct KeyboardMark: PreferenceKey {
+    static var defaultValue: [String: Anchor<CGRect>] = [:]
+    static func reduce(value: inout [String: Anchor<CGRect>], nextValue: () -> [String: Anchor<CGRect>]) {
+        value.merge(nextValue(), uniquingKeysWith: { $1 })
+    }
+}
+
+enum KeyboardMarkKey {
+    static let english = "english"
+    static let khmer = "khmer"
+    static let top = "top"
+    static let count = "count"
+    static let list = "list"
+
+    static func name(_ slot: BarSlot) -> String? {
+        switch slot {
+        case .englishToggle: return english
+        case .khmerToggle: return khmer
+        case .topCandidate: return top
+        case .count: return count
+        default: return nil
+        }
+    }
+}
+
+private extension View {
+    func keyboardMark(_ name: String?) -> some View {
+        anchorPreference(key: KeyboardMark.self, value: .bounds) { anchor in
+            guard let name else { return [:] }
+            return [name: anchor]
+        }
+    }
 }
 
 func rgb(_ r: Int, _ g: Int, _ b: Int) -> UIColor {
